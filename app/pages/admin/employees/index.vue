@@ -1,50 +1,44 @@
 <template>
-  <div class="admin-page px-4">
-    <div class="flex items-center justify-between">
-      <h2 class="text-sm font-medium text-neutral-200">Team</h2>
-      <nuxt-link
-        to="/admin/employees/new"
-        class="rounded bg-gold-600 px-4 py-2 text-xs text-white"
-      >
-        Neu
-      </nuxt-link>
-    </div>
-    <hr class="my-2 border-neutral-600" />
-    <p v-if="errorMessage" class="mb-3 text-sm text-red-400">{{ errorMessage }}</p>
-    <div v-if="loading" class="py-8 text-center text-sm text-neutral-400">Lade…</div>
-    <div v-else class="flex flex-col gap-2">
-      <nuxt-link
+  <div class="admin-page">
+    <PageHeader title="Team" subtitle="Mitarbeiter und Zugänge">
+      <template #trailing>
+        <AppIconButton label="Neuer Mitarbeiter" to="/admin/employees/new">
+          <AppIcon name="plus" :stroke-width="2" />
+        </AppIconButton>
+      </template>
+    </PageHeader>
+
+    <AppSkeleton v-if="loading" :lines="4" variant="card" label="Team wird geladen" />
+
+    <ErrorState v-else-if="errorMessage" :message="errorMessage" :retrying="loading" @retry="fetchEmployees" />
+
+    <EmptyState v-else-if="employees.length === 0" title="Noch keine Mitarbeiter">
+      <AppButton variant="primary" to="/admin/employees/new">Mitarbeiter anlegen</AppButton>
+    </EmptyState>
+
+    <div v-else class="team">
+      <ListRow
         v-for="employee in employees"
         :key="employee.id"
+        :title="employee.staff_name || employee.display_name || employee.name"
+        :subtitle="[employee.email, roleLabel(employee.role)].filter(Boolean).join(' · ')"
         :to="`/admin/employees/${employee.id}`"
-        class="flex items-center justify-between gap-3 rounded bg-neutral-800 px-3 py-3"
       >
-        <div class="flex min-w-0 items-center gap-3">
-          <div class="h-12 w-10 shrink-0 overflow-hidden rounded bg-neutral-900">
+        <template #leading>
+          <span class="team__avatar">
             <img
               v-if="employee.photo_url"
               :src="employee.photo_url"
               :alt="employee.staff_name || employee.name"
-              class="h-full w-full object-cover"
             />
-          </div>
-          <div class="min-w-0">
-            <p class="truncate text-sm text-neutral-100">
-              {{ employee.staff_name || employee.display_name || employee.name }}
-            </p>
-            <p class="truncate text-xs text-neutral-400">{{ employee.email }} · {{ employee.role }}</p>
-          </div>
-        </div>
-        <span
-          class="shrink-0 rounded px-2 py-0.5 text-[10px] uppercase"
-          :class="employee.is_active ? 'bg-green-900/50 text-green-300' : 'bg-neutral-700 text-neutral-400'"
-        >
-          {{ employee.is_active ? "Aktiv" : "Inaktiv" }}
-        </span>
-      </nuxt-link>
-      <p v-if="!employees.length" class="py-6 text-center text-sm text-neutral-400">
-        Noch keine Mitarbeiter.
-      </p>
+            <span v-else class="team__initials">{{ initials(employee) }}</span>
+          </span>
+        </template>
+
+        <template v-if="!employee.is_active" #trailing>
+          <span class="team__badge">Inaktiv</span>
+        </template>
+      </ListRow>
     </div>
   </div>
 </template>
@@ -57,24 +51,89 @@ definePageMeta({ layout: "admin", middleware: "auth" });
 defineI18nRoute(false);
 
 const api = useBookingApi();
-const { isAdmin } = useAuth();
+const { isAdmin, isEmployee, hydrateFromStorage } = useAuth();
 const router = useRouter();
 
 const employees = ref<StaffEmployee[]>([]);
 const loading = ref(true);
 const errorMessage = ref("");
 
-onMounted(async () => {
-  if (!isAdmin.value) {
-    await router.replace("/admin");
-    return;
-  }
+const ROLE_LABELS: Record<string, string> = {
+  admin: "Admin",
+  employee: "Mitarbeiter",
+};
+
+const roleLabel = (role?: string) => (role ? ROLE_LABELS[role] ?? role : "");
+
+const initials = (employee: StaffEmployee) =>
+  (employee.staff_name || employee.display_name || employee.name || "?")
+    .split(" ")
+    .slice(0, 2)
+    .map((part) => part.charAt(0).toUpperCase())
+    .join("");
+
+const fetchEmployees = async () => {
+  loading.value = true;
+  errorMessage.value = "";
   try {
     employees.value = await api.getEmployees();
   } catch (error) {
-    errorMessage.value = isApiError(error) ? error.message : "Laden fehlgeschlagen";
+    errorMessage.value = isApiError(error) ? error.message : "Team konnte nicht geladen werden.";
   } finally {
     loading.value = false;
   }
+};
+
+onMounted(async () => {
+  hydrateFromStorage();
+  // Nur zurückwerfen, wenn die Rolle wirklich „employee“ ist — nicht wenn sie
+  // beim ersten Tick noch null ist. Sonst wirkt der Team-Tab auf dem Handy tot.
+  if (isEmployee.value && !isAdmin.value) {
+    await router.replace("/admin");
+    return;
+  }
+  await fetchEmployees();
 });
 </script>
+
+<style scoped>
+.team {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.team__avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  overflow: hidden;
+  border-radius: 0.5rem;
+  background-color: #262626;
+}
+
+.team__avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.team__initials {
+  font-size: 0.75rem;
+  letter-spacing: 0.06em;
+  color: #a3a3a3;
+}
+
+.team__badge {
+  padding: 0.125rem 0.375rem;
+  border-radius: 0.25rem;
+  font-size: 0.625rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #a3a3a3;
+  background-color: #333;
+  white-space: nowrap;
+}
+</style>

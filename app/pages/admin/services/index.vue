@@ -1,203 +1,239 @@
 <template>
-  <div class="admin-page px-4">
-    <div class="flex justify-between items-center">
-      <h2 class="text-sm font-medium text-neutral-200">Leistungen</h2>
-      <div class="flex gap-2">
-        <nuxt-link
-          to="/admin/categories"
-          class="bg-neutral-700 text-white px-4 py-2 rounded text-xs"
-          >Kategorien</nuxt-link
-        >
-        <nuxt-link
-          to="/admin/vouchers"
-          class="bg-neutral-700 text-white px-4 py-2 rounded text-xs"
-          >Gutscheine</nuxt-link
-        >
-        <nuxt-link
-          to="/admin/services/new"
-          class="bg-gold-600 text-white px-4 py-2 rounded text-xs"
-          >Neue Leistung</nuxt-link
-        >
-      </div>
-    </div>
-    <hr class="my-2 border-neutral-600" />
-    <p class="text-neutral-400 text-xs mt-4 mb-2">
-      Buchungszeit-Preisanpassungen (gelten für alle Leistungen bei Online-Buchung)
-    </p>
-    <div class="my-4 grid grid-cols-1 md:grid-cols-3 gap-4">
-      <div class="flex flex-col bg-neutral-800 p-4 rounded-lg">
-        <label class="text-neutral-200 text-sm">Early Bird Preis</label>
-        <input
-          v-model="earlyBirdTime"
-          type="time"
-          class="border bg-neutral-800 border-neutral-700 rounded p-2 text-neutral-200 mb-2"
-          @change="updatePrice('early_bird_time', earlyBirdTime)"
-        />
-        <div class="relative">
-          <input
-            v-model="earlyBirdPrice"
-            type="number"
-            class="w-full border bg-neutral-800 border-neutral-700 rounded p-2 text-neutral-200"
-            @change="updatePrice('early_bird_price', earlyBirdPrice)"
-          />
-          <span
-            class="absolute right-4 top-1/2 transform -translate-y-1/2 text-neutral-500"
-          >
-            CHF
-          </span>
-        </div>
-      </div>
-      <div class="flex flex-col bg-neutral-800 p-4 rounded-lg">
-        <label class="text-neutral-200 text-sm">ab 18 Uhr Preis</label>
-        <input
-          v-model="afterSixTime"
-          type="time"
-          class="border bg-neutral-800 border-neutral-700 rounded p-2 text-neutral-200 mb-2"
-          @change="updatePrice('late_booker_time', afterSixTime)"
-        />
-        <div class="relative">
-          <input
-            v-model="afterSixPrice"
-            type="number"
-            class="w-full border bg-neutral-800 border-neutral-700 rounded p-2 text-neutral-200"
-            @change="updatePrice('late_booker_price', afterSixPrice)"
-          />
-          <span
-            class="absolute right-4 top-1/2 transform -translate-y-1/2 text-neutral-500"
-          >
-            CHF
-          </span>
-        </div>
-      </div>
-      <div class="flex flex-col bg-neutral-800 p-4 rounded-lg">
-        <label class="text-neutral-200 text-sm">ab 21 Uhr Preis</label>
-        <input
-          v-model="lateNightTime"
-          type="time"
-          class="border bg-neutral-800 border-neutral-700 rounded p-2 text-neutral-200 mb-2"
-          @change="updatePrice('late_night_time', lateNightTime)"
-        />
-        <div class="relative">
-          <input
-            v-model="lateNightPrice"
-            type="number"
-            class="w-full border bg-neutral-800 border-neutral-700 rounded p-2 text-neutral-200"
-            @change="updatePrice('late_night_price', lateNightPrice)"
-          />
-          <span
-            class="absolute right-4 top-1/2 transform -translate-y-1/2 text-neutral-500"
-          >
-            CHF
-          </span>
-        </div>
-      </div>
-    </div>
-    <div v-if="services.length > 0" class="my-4 flex flex-col">
-      <div
-        v-for="service in services"
-        :key="service.id"
-        class="flex items-center justify-between w-full bg-neutral-800 rounded p-4 mb-4"
+  <div class="admin-page">
+    <PageHeader title="Leistungen" subtitle="Katalog, Dauer und Preise">
+      <template #trailing>
+        <AppIconButton label="Neue Leistung" to="/admin/services/new">
+          <AppIcon name="plus" :stroke-width="2" />
+        </AppIconButton>
+      </template>
+      <template #actions>
+        <AppButton variant="secondary" to="/admin/categories">Kategorien</AppButton>
+        <AppButton variant="secondary" to="/admin/vouchers">Gutscheine</AppButton>
+      </template>
+    </PageHeader>
+
+    <div class="catalog">
+      <AppSection
+        title="Zeitabhängige Preise"
+        description="Gelten für alle Leistungen bei Online-Buchungen."
       >
-        <div class="grid grid-cols-2 md:grid-cols-3 gap-2 md:gap-4 w-full">
-          <div>
-            <div class="font-bold text-sm text-neutral-200">
-              {{ service.name }}
-            </div>
-            <div v-if="service.category" class="text-neutral-400 text-xs">
-              {{ service.category.name }}
-            </div>
-          </div>
-          <div>
-            <div class="text-sm text-neutral-200">
-              Dauer {{ service.step }} Min
-            </div>
-            <div class="text-neutral-400 text-sm">
-              Preis {{ service.price }} €
-            </div>
-          </div>
-          <div
-            class="border-t border-neutral-600 md:border-0 mt-2 md:mt-0 pt-2 md:pt-0 col-span-2 md:col-span-1 flex justify-end items-center"
-          >
-            <nuxt-link
-              :to="'/admin/services/' + service.id + '/edit'"
-              class="px-2 rounded"
-              ><img src="/edit.svg" alt="arrow"
-            /></nuxt-link>
-            <button class="px-2 rounded" @click="deleteService(service.id)">
-              <img src="/delete.svg" alt="arrow" />
-            </button>
+        <div v-for="rule in priceRules" :key="rule.key" class="catalog__rule">
+          <p class="catalog__rule-title">{{ rule.label }}</p>
+          <div class="catalog__rule-grid">
+            <AppField
+              :model-value="rule.time.value"
+              label="Ab"
+              type="time"
+              @update:model-value="onRuleChange(rule.timeKey, rule.time, $event)"
+            />
+            <AppField
+              :model-value="rule.price.value"
+              label="Preis (CHF)"
+              type="number"
+              inputmode="decimal"
+              min="0"
+              step="0.05"
+              @update:model-value="onRuleChange(rule.priceKey, rule.price, $event)"
+            />
           </div>
         </div>
-      </div>
+
+        <div class="catalog__rule">
+          <p class="catalog__rule-title">Überschneidungs-Puffer</p>
+          <AppField
+            :model-value="lateBookerOverlapBuffer"
+            label="Puffer (Min.)"
+            type="number"
+            inputmode="numeric"
+            min="0"
+            step="1"
+            hint="Reicht eine Buchung durch ihre Dauer um mehr als diesen Puffer in den Late-Booker-Zeitraum hinein, wird ebenfalls der Late-Booker-Preis berechnet — auch wenn sie vorher startet."
+            @update:model-value="onRuleChange('late_booker_overlap_buffer_minutes', lateBookerOverlapBuffer, $event)"
+          />
+        </div>
+      </AppSection>
+
+      <AppSection title="Alle Leistungen" flush>
+        <AppSkeleton v-if="loading" :lines="4" variant="card" label="Leistungen werden geladen" />
+
+        <EmptyState v-else-if="services.length === 0" title="Noch keine Leistungen angelegt">
+          <AppButton variant="primary" to="/admin/services/new">Leistung anlegen</AppButton>
+        </EmptyState>
+
+        <template v-else>
+          <ListRow
+            v-for="service in services"
+            :key="service.id"
+            :title="service.name"
+            :subtitle="serviceSubtitle(service)"
+          >
+            <template #trailing>
+              <AppIconButton label="Bearbeiten" :to="`/admin/services/${service.id}/edit`">
+                <AppIcon name="edit" />
+              </AppIconButton>
+              <AppIconButton
+                label="Löschen"
+                danger
+                :disabled="busyId === service.id"
+                @click="deleteService(service.id)"
+              >
+                <AppIcon name="trash" />
+              </AppIconButton>
+            </template>
+          </ListRow>
+        </template>
+      </AppSection>
     </div>
   </div>
 </template>
 
 <script setup>
 const api = useBookingApi();
-const notificationStore = useNotificationStore();
+const toast = useToast();
+const { confirm } = useConfirm();
 
-const earlyBirdTime = ref(0);
-const afterSixTime = ref(0);
-const earlyBirdPrice = ref(0);
-const afterSixPrice = ref(0);
-const lateNightTime = ref(0);
-const lateNightPrice = ref(0);
-
-const settingsKeys = [
+const SETTINGS_KEYS = [
   "early_bird_price",
   "late_booker_price",
   "early_bird_time",
   "late_booker_time",
   "late_night_time",
   "late_night_price",
+  "late_booker_overlap_buffer_minutes",
 ];
 
-const loadSettings = async () => {
-  const data = await api.getSettings(settingsKeys, true);
-  earlyBirdPrice.value = Number(data.early_bird_price ?? 0);
-  afterSixPrice.value = Number(data.late_booker_price ?? 0);
-  lateNightPrice.value = Number(data.late_night_price ?? 0);
-  earlyBirdTime.value = String(data.early_bird_time ?? "");
-  afterSixTime.value = String(data.late_booker_time ?? "");
-  lateNightTime.value = String(data.late_night_time ?? "");
-};
-loadSettings();
+const earlyBirdTime = ref("");
+const earlyBirdPrice = ref(0);
+const afterSixTime = ref("");
+const afterSixPrice = ref(0);
+const lateNightTime = ref("");
+const lateNightPrice = ref(0);
+const lateBookerOverlapBuffer = ref(15);
 
 const services = ref([]);
-const fetchServices = async () => {
-  services.value = await api.getServices(true);
+const loading = ref(true);
+const busyId = ref(null);
+
+const priceRules = computed(() => [
+  {
+    key: "early",
+    label: "Early Bird",
+    timeKey: "early_bird_time",
+    priceKey: "early_bird_price",
+    time: earlyBirdTime,
+    price: earlyBirdPrice,
+  },
+  {
+    key: "evening",
+    label: "Abends",
+    timeKey: "late_booker_time",
+    priceKey: "late_booker_price",
+    time: afterSixTime,
+    price: afterSixPrice,
+  },
+  {
+    key: "night",
+    label: "Spätabends",
+    timeKey: "late_night_time",
+    priceKey: "late_night_price",
+    time: lateNightTime,
+    price: lateNightPrice,
+  },
+]);
+
+const serviceSubtitle = (service) =>
+  [service.category?.name, `${service.step} Min`, `${service.price} CHF`]
+    .filter(Boolean)
+    .join(" · ");
+
+const loadSettings = async () => {
+  try {
+    const data = await api.getSettings(SETTINGS_KEYS, true);
+    earlyBirdPrice.value = Number(data.early_bird_price ?? 0);
+    afterSixPrice.value = Number(data.late_booker_price ?? 0);
+    lateNightPrice.value = Number(data.late_night_price ?? 0);
+    earlyBirdTime.value = String(data.early_bird_time ?? "");
+    afterSixTime.value = String(data.late_booker_time ?? "");
+    lateNightTime.value = String(data.late_night_time ?? "");
+    lateBookerOverlapBuffer.value = Number(data.late_booker_overlap_buffer_minutes ?? 15);
+  } catch {
+    // Ohne Einstellungen bleibt die Liste nutzbar.
+  }
 };
-fetchServices();
+
+const fetchServices = async () => {
+  loading.value = true;
+  try {
+    services.value = await api.getServices(true);
+  } catch (error) {
+    toast.fromError(error, "Leistungen konnten nicht geladen werden.");
+  } finally {
+    loading.value = false;
+  }
+};
+
+/** Speichert direkt beim Ändern — ein separater Speichern-Button lohnt hier nicht. */
+const onRuleChange = async (key, target, value) => {
+  target.value = value;
+  try {
+    await api.updateSetting(key, value);
+    toast.success("Wert aktualisiert.");
+  } catch (error) {
+    toast.fromError(error, "Wert konnte nicht aktualisiert werden.");
+  }
+};
 
 const deleteService = async (id) => {
-  if (!confirm("Willst du die Leistung wirklich löschen?")) {
-    return;
-  }
+  const ok = await confirm({
+    title: "Leistung löschen?",
+    body: "Bestehende Buchungen dieser Leistung bleiben erhalten.",
+    confirmLabel: "Löschen",
+    danger: true,
+  });
+  if (!ok) return;
+
+  busyId.value = id;
   try {
     await api.deleteService(id);
-    notificationStore.addNotification({
-      type: "Erfolg",
-      message: "Leistung wurde gelöscht!",
-    });
-    fetchServices();
-  } catch {
-    notificationStore.addNotification({
-      type: "Fehler",
-      message: "Leistung konnte nicht gelöscht werden!",
-    });
+    toast.success("Leistung wurde gelöscht.");
+    await fetchServices();
+  } catch (error) {
+    toast.fromError(error, "Leistung konnte nicht gelöscht werden.");
+  } finally {
+    busyId.value = null;
   }
 };
 
-const updatePrice = async (type, value) => {
-  try {
-    await api.updateSetting(type, value);
-    notificationStore.showNotification("Erfolg", "Wert wurde aktualisiert!");
-  } catch {
-    notificationStore.showNotification("Fehler", "Wert konnte nicht aktualisiert werden!");
-  }
-};
+onMounted(() => {
+  loadSettings();
+  fetchServices();
+});
 </script>
+
+<style scoped>
+.catalog {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.catalog__rule + .catalog__rule {
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--admin-border-soft, #2f2f2f);
+}
+
+.catalog__rule-title {
+  margin-bottom: 0.5rem;
+  font-size: 0.875rem;
+  color: #e5e5e5;
+}
+
+.catalog__rule-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.625rem;
+}
+</style>
 
 <style>
 #usercentrics-root {

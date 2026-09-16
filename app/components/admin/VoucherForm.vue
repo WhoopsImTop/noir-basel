@@ -1,190 +1,147 @@
 <template>
-  <div class="my-4 flex flex-col bg-neutral-800 rounded p-4 gap-4">
-    <label class="flex flex-col text-neutral-200 text-sm">
-      Code
-      <input
-        v-model="form.code"
-        type="text"
-        class="border bg-neutral-800 border-neutral-700 rounded p-2 mt-2 uppercase"
+  <form class="voucher" @submit.prevent="save">
+    <AppSection title="Gutschein">
+      <AppField
+        :model-value="form.code"
+        label="Code"
         placeholder="z. B. NOIR20"
+        required
+        :error="errors.code"
+        @update:model-value="form.code = String($event).toUpperCase()"
       />
-    </label>
-    <label class="flex flex-col text-neutral-200 text-sm">
-      Bezeichnung (intern)
-      <input
-        v-model="form.name"
-        type="text"
-        class="border bg-neutral-800 border-neutral-700 rounded p-2 mt-2"
+      <AppField v-model="form.name" label="Bezeichnung (intern)" required :error="errors.name" />
+
+      <SegmentedControl
+        :model-value="form.type"
+        aria-label="Gutschein-Typ"
+        :options="[
+          { value: 'percent', label: 'Prozent' },
+          { value: 'fixed', label: 'Fixbetrag' },
+        ]"
+        @update:model-value="form.type = String($event)"
       />
-    </label>
-    <label class="flex flex-col text-neutral-200 text-sm">
-      Typ
-      <select v-model="form.type" class="border bg-neutral-800 border-neutral-700 rounded p-2 mt-2">
-        <option value="percent">Prozent</option>
-        <option value="fixed">Fixbetrag (CHF)</option>
-      </select>
-    </label>
-    <label class="flex flex-col text-neutral-200 text-sm">
-      Wert
-      <input
-        v-model.number="form.value"
+
+      <AppField
+        v-model="form.value"
+        :label="form.type === 'percent' ? 'Wert (%)' : 'Wert (CHF)'"
         type="number"
+        inputmode="decimal"
         min="0"
         step="0.01"
-        class="border bg-neutral-800 border-neutral-700 rounded p-2 mt-2"
+        required
+        :error="errors.value"
       />
-    </label>
-    <label v-if="form.type === 'percent'" class="flex flex-col text-neutral-200 text-sm">
-      Max. Rabatt (CHF, optional)
-      <input
-        v-model.number="form.max_discount"
+
+      <AppField
+        v-if="form.type === 'percent'"
+        v-model="form.max_discount"
+        label="Max. Rabatt (CHF)"
         type="number"
+        inputmode="decimal"
         min="0"
-        class="border bg-neutral-800 border-neutral-700 rounded p-2 mt-2"
+        hint="Optional — begrenzt den Rabattbetrag nach oben."
       />
-    </label>
-    <label class="flex flex-col text-neutral-200 text-sm">
-      Mindestwarenkorb (CHF, optional)
-      <input
-        v-model.number="form.min_cart_total"
+
+      <AppField
+        v-model="form.min_cart_total"
+        label="Mindestwarenkorb (CHF)"
         type="number"
+        inputmode="decimal"
         min="0"
-        class="border bg-neutral-800 border-neutral-700 rounded p-2 mt-2"
+        hint="Optional."
       />
-    </label>
-    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-      <label class="flex flex-col text-neutral-200 text-sm">
-        Gültig ab
-        <input
-          v-model="form.valid_from"
-          type="date"
-          class="border bg-neutral-800 border-neutral-700 rounded p-2 mt-2"
-        />
-      </label>
-      <label class="flex flex-col text-neutral-200 text-sm">
-        Gültig bis
-        <input
-          v-model="form.valid_until"
-          type="date"
-          class="border bg-neutral-800 border-neutral-700 rounded p-2 mt-2"
-        />
-      </label>
-    </div>
-    <label class="flex flex-col text-neutral-200 text-sm">
-      Max. Einlösungen gesamt (optional)
-      <input
-        v-model.number="form.max_redemptions_total"
-        type="number"
-        min="1"
-        class="border bg-neutral-800 border-neutral-700 rounded p-2 mt-2"
-      />
-    </label>
-    <label class="flex flex-col text-neutral-200 text-sm">
-      Max. Einlösungen pro Kunde (optional)
-      <input
-        v-model.number="form.max_redemptions_per_customer"
-        type="number"
-        min="1"
-        class="border bg-neutral-800 border-neutral-700 rounded p-2 mt-2"
-      />
-    </label>
-    <div class="flex flex-col text-neutral-200 text-sm">
-      <span class="mb-2">Nur für Leistungen (leer = alle)</span>
-      <div class="max-h-40 overflow-y-auto flex flex-col gap-1">
-        <label
-          v-for="service in services"
-          :key="service.id"
-          class="flex items-center gap-2 text-xs cursor-pointer"
-        >
-          <input
-            type="checkbox"
-            :value="service.id"
-            :checked="form.service_ids.includes(service.id)"
-            @change="toggleService(service.id)"
-          />
-          {{ service.name }}
-        </label>
+
+      <AppSwitch v-model="form.is_active" label="Aktiv" hint="Inaktive Codes lassen sich nicht einlösen." />
+    </AppSection>
+
+    <AppSection title="Gültigkeit">
+      <div class="voucher__grid">
+        <AppField v-model="form.valid_from" label="Gültig ab" type="date" />
+        <AppField v-model="form.valid_until" label="Gültig bis" type="date" />
       </div>
-    </div>
-    <label class="flex items-center gap-2 text-neutral-200 text-sm">
-      <input v-model="form.is_active" type="checkbox" class="h-4 w-4" />
-      Aktiv
-    </label>
-    <button
-      class="bg-gold-600 text-white px-4 py-2 block w-full rounded mt-2 text-xs"
-      :disabled="saving"
-      @click="save"
-    >
-      {{ saving ? "Speichern…" : "Speichern" }}
-    </button>
-  </div>
+
+      <div class="voucher__grid">
+        <AppField
+          v-model="form.max_redemptions_total"
+          label="Max. gesamt"
+          type="number"
+          inputmode="numeric"
+          min="1"
+        />
+        <AppField
+          v-model="form.max_redemptions_per_customer"
+          label="Max. pro Kunde"
+          type="number"
+          inputmode="numeric"
+          min="1"
+        />
+      </div>
+
+      <MultiSelectSheet
+        v-model="form.service_ids"
+        label="Nur für Leistungen"
+        placeholder="Alle Leistungen"
+        hint="Leer lassen, damit der Code für alle Leistungen gilt."
+        :options="services.map((service) => ({ value: service.id, label: service.name }))"
+      />
+    </AppSection>
+
+    <AppButton variant="primary" type="submit" block :loading="saving">Speichern</AppButton>
+  </form>
 </template>
 
 <script setup>
-import { isApiError } from "~/utils/api";
-
 const props = defineProps({
   initial: { type: Object, default: null },
 });
 const emit = defineEmits(["saved"]);
 
 const api = useBookingApi();
+const toast = useToast();
+
 const saving = ref(false);
 const services = ref([]);
+const errors = ref({});
 
 const emptyForm = () => ({
   code: "",
   name: "",
   type: "percent",
   value: 10,
-  min_cart_total: null,
-  max_discount: null,
+  min_cart_total: "",
+  max_discount: "",
   valid_from: "",
   valid_until: "",
-  max_redemptions_total: null,
-  max_redemptions_per_customer: null,
+  max_redemptions_total: "",
+  max_redemptions_per_customer: "",
   service_ids: [],
   is_active: true,
 });
 
 const form = ref(emptyForm());
 
-const applyInitial = (v) => {
-  if (!v) {
+const applyInitial = (voucher) => {
+  if (!voucher) {
     form.value = emptyForm();
     return;
   }
   form.value = {
-    code: v.code ?? "",
-    name: v.name ?? "",
-    type: v.type ?? "percent",
-    value: Number(v.value) ?? 0,
-    min_cart_total: v.min_cart_total ?? null,
-    max_discount: v.max_discount ?? null,
-    valid_from: v.valid_from ? String(v.valid_from).slice(0, 10) : "",
-    valid_until: v.valid_until ? String(v.valid_until).slice(0, 10) : "",
-    max_redemptions_total: v.max_redemptions_total ?? null,
-    max_redemptions_per_customer: v.max_redemptions_per_customer ?? null,
-    service_ids: Array.isArray(v.service_ids) ? [...v.service_ids] : [],
-    is_active: v.is_active !== false,
+    code: voucher.code ?? "",
+    name: voucher.name ?? "",
+    type: voucher.type ?? "percent",
+    value: Number(voucher.value) || 0,
+    min_cart_total: voucher.min_cart_total ?? "",
+    max_discount: voucher.max_discount ?? "",
+    valid_from: voucher.valid_from ? String(voucher.valid_from).slice(0, 10) : "",
+    valid_until: voucher.valid_until ? String(voucher.valid_until).slice(0, 10) : "",
+    max_redemptions_total: voucher.max_redemptions_total ?? "",
+    max_redemptions_per_customer: voucher.max_redemptions_per_customer ?? "",
+    service_ids: Array.isArray(voucher.service_ids) ? [...voucher.service_ids] : [],
+    is_active: voucher.is_active !== false,
   };
 };
 
-watch(
-  () => props.initial,
-  (v) => applyInitial(v),
-  { immediate: true },
-);
-
-const toggleService = (id) => {
-  const ids = form.value.service_ids;
-  const idx = ids.indexOf(id);
-  if (idx >= 0) {
-    ids.splice(idx, 1);
-  } else {
-    ids.push(id);
-  }
-};
+watch(() => props.initial, applyInitial, { immediate: true });
 
 const toNullableNumber = (value) => {
   if (value === "" || value === null || value === undefined || Number.isNaN(Number(value))) {
@@ -208,11 +165,24 @@ const buildPayload = () => ({
   is_active: Boolean(form.value.is_active),
 });
 
+const validate = () => {
+  const next = {};
+  if (!form.value.code?.trim()) next.code = "Code fehlt.";
+  if (!form.value.name?.trim()) next.name = "Bezeichnung fehlt.";
+  if (!(Number(form.value.value) > 0)) next.value = "Wert muss grösser als 0 sein.";
+  if (form.value.type === "percent" && Number(form.value.value) > 100) {
+    next.value = "Prozentwert darf höchstens 100 sein.";
+  }
+  errors.value = next;
+  return Object.keys(next).length === 0;
+};
+
 const save = async () => {
-  if (!form.value.code?.trim() || !form.value.name?.trim()) {
-    alert("Bitte Code und Bezeichnung ausfüllen.");
+  if (!validate()) {
+    toast.error("Bitte die markierten Felder prüfen.", "Angaben fehlen");
     return;
   }
+
   saving.value = true;
   try {
     const payload = buildPayload();
@@ -221,16 +191,34 @@ const save = async () => {
     } else {
       await api.createVoucher(payload);
     }
+    toast.success("Gutschein wurde gespeichert.");
     emit("saved");
   } catch (error) {
-    const message = isApiError(error) ? error.message : "Gutschein konnte nicht gespeichert werden";
-    alert(message);
+    toast.fromError(error, "Gutschein konnte nicht gespeichert werden.");
   } finally {
     saving.value = false;
   }
 };
 
 onMounted(async () => {
-  services.value = await api.getServices(true);
+  try {
+    services.value = await api.getServices(true);
+  } catch {
+    services.value = [];
+  }
 });
 </script>
+
+<style scoped>
+.voucher {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.voucher__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.625rem;
+}
+</style>

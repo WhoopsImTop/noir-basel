@@ -1,79 +1,117 @@
 <template>
-  <div class="admin-page px-4">
-    <div class="flex justify-between items-center">
-      <h2 class="text-sm font-medium text-neutral-200">Gutscheine</h2>
-      <div class="flex gap-2">
-        <nuxt-link
-          to="/admin/services"
-          class="bg-neutral-700 text-white px-4 py-2 rounded text-xs"
-          >Leistungen</nuxt-link
-        >
-        <nuxt-link
-          to="/admin/vouchers/new"
-          class="bg-gold-600 text-white px-4 py-2 rounded text-xs"
-          >Neuer Gutschein</nuxt-link
-        >
-      </div>
-    </div>
-    <hr class="my-2 border-neutral-600" />
+  <div class="admin-page">
+    <PageHeader title="Gutscheine" subtitle="Rabattcodes für Online-Buchungen">
+      <template #trailing>
+        <AppIconButton label="Neuer Gutschein" to="/admin/vouchers/new">
+          <AppIcon name="plus" :stroke-width="2" />
+        </AppIconButton>
+      </template>
+      <template #actions>
+        <AppButton variant="secondary" to="/admin/services">Leistungen</AppButton>
+      </template>
+    </PageHeader>
 
-    <div v-if="pending" class="my-8 text-center text-sm text-neutral-400">Wird geladen…</div>
+    <AppSkeleton v-if="pending" :lines="3" variant="card" label="Gutscheine werden geladen" />
 
-    <div v-else-if="vouchers.length" class="my-4 flex flex-col gap-2">
-      <div
+    <EmptyState v-else-if="vouchers.length === 0" title="Noch keine Gutscheine angelegt">
+      <AppButton variant="primary" to="/admin/vouchers/new">Gutschein anlegen</AppButton>
+    </EmptyState>
+
+    <div v-else class="vouchers">
+      <ListRow
         v-for="voucher in vouchers"
         :key="voucher.id"
-        class="flex items-center justify-between bg-neutral-800 rounded p-4"
+        :title="voucher.code"
+        :subtitle="voucherSubtitle(voucher)"
       >
-        <div class="min-w-0">
-          <div class="font-bold text-sm text-neutral-200">{{ voucher.code }}</div>
-          <div class="text-neutral-400 text-xs truncate">{{ voucher.name }}</div>
-          <div class="text-neutral-500 text-xs mt-1">
-            {{ voucher.type === "percent" ? `${voucher.value}%` : `${voucher.value} CHF` }}
-            · {{ voucher.redemptions_count ?? 0 }}
-            <template v-if="voucher.max_redemptions_total">
-              / {{ voucher.max_redemptions_total }}</template
-            >
-            Einlösungen
-            <span
-              class="ml-2"
-              :class="voucher.is_active ? 'text-green-500' : 'text-red-400'"
-              >{{ voucher.is_active ? "aktiv" : "inaktiv" }}</span
-            >
-          </div>
-        </div>
-        <div class="flex items-center gap-2 shrink-0">
-          <nuxt-link :to="`/admin/vouchers/${voucher.id}/edit`" class="px-2 rounded">
-            <img src="/edit.svg" alt="Bearbeiten" />
-          </nuxt-link>
-          <button class="px-2 rounded" @click="removeVoucher(voucher.id)">
-            <img src="/delete.svg" alt="Löschen" />
-          </button>
-        </div>
-      </div>
+        <template #trailing>
+          <span class="vouchers__state" :class="voucher.is_active ? 'vouchers__state--on' : 'vouchers__state--off'">
+            {{ voucher.is_active ? "Aktiv" : "Inaktiv" }}
+          </span>
+          <AppIconButton label="Bearbeiten" :to="`/admin/vouchers/${voucher.id}/edit`">
+            <AppIcon name="edit" />
+          </AppIconButton>
+          <AppIconButton
+            label="Löschen"
+            danger
+            :disabled="busyId === voucher.id"
+            @click="removeVoucher(voucher.id)"
+          >
+            <AppIcon name="trash" />
+          </AppIconButton>
+        </template>
+      </ListRow>
     </div>
-
-    <p v-else class="my-8 text-center text-sm text-neutral-400">Noch keine Gutscheine angelegt.</p>
   </div>
 </template>
 
 <script setup>
 const api = useBookingApi();
+const toast = useToast();
+const { confirm } = useConfirm();
+
+const busyId = ref(null);
 
 const { data, pending, refresh } = await useAsyncData("admin-vouchers", () => api.getVouchers());
 
 const vouchers = computed(() => data.value ?? []);
 
+const voucherSubtitle = (voucher) => {
+  const value = voucher.type === "percent" ? `${voucher.value}%` : `${voucher.value} CHF`;
+  const used = voucher.max_redemptions_total
+    ? `${voucher.redemptions_count ?? 0}/${voucher.max_redemptions_total}`
+    : `${voucher.redemptions_count ?? 0}`;
+  return [voucher.name, value, `${used} Einlösungen`].filter(Boolean).join(" · ");
+};
+
 const removeVoucher = async (id) => {
-  if (!confirm("Gutschein wirklich löschen?")) return;
+  const ok = await confirm({
+    title: "Gutschein löschen?",
+    body: "Bereits eingelöste Buchungen bleiben unverändert.",
+    confirmLabel: "Löschen",
+    danger: true,
+  });
+  if (!ok) return;
+
+  busyId.value = id;
   try {
     await api.deleteVoucher(id);
+    toast.success("Gutschein wurde gelöscht.");
     await refresh();
-  } catch {
-    alert("Gutschein konnte nicht gelöscht werden");
+  } catch (error) {
+    toast.fromError(error, "Gutschein konnte nicht gelöscht werden.");
+  } finally {
+    busyId.value = null;
   }
 };
 </script>
+
+<style scoped>
+.vouchers {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.vouchers__state {
+  padding: 0.125rem 0.375rem;
+  border-radius: 0.25rem;
+  font-size: 0.625rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.vouchers__state--on {
+  color: #bbf7d0;
+  background-color: rgba(21, 128, 61, 0.28);
+}
+
+.vouchers__state--off {
+  color: #d4d4d4;
+  background-color: #333;
+}
+</style>
 
 <style>
 #usercentrics-root {

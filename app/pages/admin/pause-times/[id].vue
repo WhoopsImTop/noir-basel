@@ -1,199 +1,210 @@
 <template>
-  <div class="px-4">
-    <div class="admin-page px-4">
-      <div v-if="!loadingData" class="w-full">
-        <div class="flex items-center justify-between">
-          <h2 class="text-lg font-medium text-neutral-200">Pause</h2>
-          <button
-            @click="router.push('/admin')"
-            class="bg-neutral-700 p-1.5 rounded-full"
-          >
-            <img src="/arrow-left.svg" alt="prev" />
-          </button>
+  <div class="admin-page">
+    <PageHeader title="Pause" :subtitle="pause?.name || undefined" back-to="/admin" />
+
+    <AppSkeleton v-if="loading" :lines="4" variant="card" label="Pause wird geladen" />
+
+    <ErrorState v-else-if="loadError" :message="loadError" :retrying="loading" @retry="fetchPause" />
+
+    <form v-else-if="pause" class="pause" @submit.prevent="save">
+      <AppSection title="Details">
+        <AppSelect
+          v-if="isAdmin && staffEmployees.length > 0"
+          v-model="pause.user_id"
+          label="Mitarbeiter"
+          numeric
+          :options="staffEmployees.map((employee) => ({
+            value: employee.id,
+            label: employee.staff_name || employee.display_name || employee.name,
+          }))"
+        />
+
+        <AppField v-model="pause.name" label="Name" placeholder="Pause" />
+        <AppField v-model="pause.date" label="Datum" type="date" required :error="errors.date" />
+
+        <div class="pause__grid">
+          <AppField v-model="pause.start_time" label="Startzeit" type="time" required :error="errors.start_time" />
+          <AppField v-model="pause.end_time" label="Endzeit" type="time" required :error="errors.end_time" />
         </div>
-        <hr class="my-2 border-neutral-600" />
-        <div class="my-4 flex flex-col bg-neutral-800 rounded p-4">
-          <div class="flex items-center justify-between w-full">
-            <div class="flex flex-col w-full mb-4">
-              <div class="mb-4">
-                <span class="font-bold text-neutral-200">Name:</span>
-                <br />
-                <input
-                  type="text"
-                  class="w-full p-2 rounded-lg bg-neutral-700 text-neutral-100"
-                  v-model="pause.name"
-                />
-              </div>
-              <div class="mb-4">
-                <span class="font-bold text-neutral-200">Datum:</span>
-                <br />
-                <input
-                  type="date"
-                  class="w-full p-2 rounded-lg bg-neutral-700 text-neutral-100"
-                  v-model="pause.date"
-                />
-              </div>
+      </AppSection>
 
-              <div class="mb-4">
-                <span class="font-bold text-neutral-200">Startzeit:</span>
-                <br />
-                <input
-                  type="time"
-                  class="w-full p-2 rounded-lg bg-neutral-700 text-neutral-100"
-                  v-model="pause.start_time"
-                />
-              </div>
+      <AppSection title="Wiederholung">
+        <AppSelect
+          v-model="pause.recurring_type"
+          label="Wiederholen"
+          :options="[
+            { value: '', label: 'Nein' },
+            { value: 'daily', label: 'Täglich' },
+            { value: 'weekly', label: 'Wöchentlich' },
+          ]"
+        />
+        <AppField
+          v-if="pause.recurring_type"
+          v-model="pause.recurring_end_date"
+          label="Ende der Wiederholung"
+          type="date"
+        />
+      </AppSection>
 
-              <div class="mb-4">
-                <span class="font-bold text-neutral-200">Endzeit:</span>
-                <br />
-                <input
-                  type="time"
-                  class="w-full p-2 rounded-lg bg-neutral-700 text-neutral-100"
-                  v-model="pause.end_time"
-                />
-              </div>
-              <div>
-                <label for="dauer" class="text-neutral-100"
-                  >Ereignis wiederholen lassen?</label
-                >
-                <select
-                  class="w-full p-2 rounded-lg bg-neutral-700 text-neutral-100"
-                  v-model="pause.recurring_type"
-                >
-                  <option value="">Nein</option>
-                  <option value="daily">Täglich</option>
-                  <option value="weekly">Wöchentlich</option>
-                </select>
-              </div>
-              <div class="mt-4">
-                <label for="dauer" class="text-neutral-100"
-                  >Ende der Wiederholung</label
-                >
-                <input
-                  type="date"
-                  id="dauer"
-                  v-model="pause.recurring_end_date"
-                  class="w-full p-2 rounded-lg bg-neutral-700 text-neutral-100"
-                />
-              </div>
-              <button
-                class="bg-gold-600 text-white px-4 py-2 block w-full rounded mt-4 text-xs"
-                @click="editPause(pause.id)"
-              >
-                Pause bearbeiten
-              </button>
-
-              <button
-                class="bg-gold-600 text-white px-4 py-2 block w-full rounded mt-4 text-xs"
-                @click="cancelpause(pause.id)"
-              >
-                Pause löschen
-              </button>
-            </div>
-          </div>
-        </div>
+      <div class="pause__actions">
+        <AppButton variant="primary" type="submit" block :loading="saving">Speichern</AppButton>
+        <AppButton variant="danger" block :loading="deleting" @click="removePause">Pause löschen</AppButton>
       </div>
-      <div
-        v-if="loadingData"
-        class="text-center py-4 mt-4 flex items-center flex-col justify-center"
-      >
-        <img src="/loading.svg" alt="loading" class="animate-spin h-8 w-8" />
-        <p class="text-neutral-400 mt-4">Lade Pause...</p>
-      </div>
-    </div>
+    </form>
   </div>
 </template>
 
 <script setup>
-const notificationStore = useNotificationStore();
 const route = useRoute();
 const router = useRouter();
 const api = useBookingApi();
+const toast = useToast();
+const { confirm } = useConfirm();
+const { isAdmin } = useAuth();
 
-const loadingData = ref(true);
-const pause = ref({});
+const loading = ref(true);
+const loadError = ref("");
+const saving = ref(false);
+const deleting = ref(false);
+const errors = ref({});
+const pause = ref(null);
+const staffEmployees = ref([]);
+
+/** Wiederkehrende Pausen kommen als `<id>-<instanz>` aus dem Kalender. */
+const pauseId = computed(() => String(route.params.id).split("-")[0]);
+
+const fetchStaff = async () => {
+  if (!isAdmin.value) return;
+  try {
+    const employees = await api.getEmployees();
+    staffEmployees.value = Array.isArray(employees) ? employees : [];
+  } catch {
+    staffEmployees.value = [];
+  }
+};
 
 const fetchPause = async () => {
-  pause.value = await api.getPauseTime(route.params.id.toString().split("-")[0]);
-  loadingData.value = false;
+  loading.value = true;
+  loadError.value = "";
+  try {
+    const data = await api.getPauseTime(pauseId.value);
+    pause.value = {
+      ...data,
+      date: data.date ? String(data.date).slice(0, 10) : "",
+      start_time: data.start_time ? String(data.start_time).slice(0, 5) : "",
+      end_time: data.end_time ? String(data.end_time).slice(0, 5) : "",
+      recurring_type: data.recurring_type ?? "",
+      recurring_end_date: data.recurring_end_date
+        ? String(data.recurring_end_date).slice(0, 10)
+        : "",
+    };
+  } catch (error) {
+    loadError.value = error instanceof Error ? error.message : "Pause konnte nicht geladen werden.";
+  } finally {
+    loading.value = false;
+  }
 };
-fetchPause();
 
-const editPause = async (id) => {
-  // Sicherstellen, dass die Zeitangaben korrekt im Format HH:MM:SS sind
-  let startTimeString =
-    pause.value.start_time.length < 8
-      ? `${pause.value.start_time}:00`
-      : pause.value.start_time;
-  let endTimeString =
-    pause.value.end_time.length < 8
-      ? `${pause.value.end_time}:00`
-      : pause.value.end_time;
-
-  // Konvertiere die Start- und Endzeiten in ISO 8601 Format
-  let start = new Date(`1970-01-01T${startTimeString}Z`);
-  let end = new Date(`1970-01-01T${endTimeString}Z`);
-
-  // Berechne die Dauer in Minuten
-  let durationInMinutes = (end - start) / 60000;
-
-  // Überprüfen, ob die Start- und Endzeiten korrekt formatiert sind
-  if (pause.value.start_time.length < 8) {
-    pause.value.start_time = startTimeString;
+const validate = () => {
+  const next = {};
+  if (!pause.value.date) next.date = "Datum fehlt.";
+  if (!pause.value.start_time) next.start_time = "Startzeit fehlt.";
+  if (!pause.value.end_time) next.end_time = "Endzeit fehlt.";
+  if (
+    pause.value.start_time &&
+    pause.value.end_time &&
+    pause.value.end_time <= pause.value.start_time
+  ) {
+    next.end_time = "Endzeit muss nach der Startzeit liegen.";
   }
-  if (pause.value.end_time.length < 8) {
-    pause.value.end_time = endTimeString;
+  errors.value = next;
+  return Object.keys(next).length === 0;
+};
+
+const save = async () => {
+  if (!validate()) {
+    toast.error("Bitte die markierten Felder prüfen.", "Angaben fehlen");
+    return;
   }
 
-  let postBody = {
-    date: pause.value.date, // Das Datum sollte im Format YYYY-MM-DD sein
-    start_time: pause.value.start_time, // Zeit im Format HH:MM:SS
-    end_time: pause.value.end_time, // Zeit im Format HH:MM:SS
-    name: pause.value.name,
-    duration: durationInMinutes,
-    user_id: 1,
+  const startTime = `${pause.value.start_time}:00`;
+  const endTime = `${pause.value.end_time}:00`;
+  const start = new Date(`1970-01-01T${startTime}Z`);
+  const end = new Date(`1970-01-01T${endTime}Z`);
+
+  const postBody = {
+    date: pause.value.date,
+    start_time: startTime,
+    end_time: endTime,
+    name: pause.value.name || "Pause",
+    duration: (end - start) / 60000,
+    user_id: pause.value.user_id,
   };
 
   if (pause.value.recurring_type) {
     postBody.recurring_type = pause.value.recurring_type;
-
-    // Berechne den Wochentag (0 = Sonntag, 6 = Samstag)
-    let dateObject = new Date(pause.value.date);
-    let dayOfWeek = dateObject.getUTCDay(); // Verwende UTC für Konsistenz
-    postBody.recurring_day = dayOfWeek;
+    postBody.recurring_day = new Date(pause.value.date).getUTCDay();
   }
-
   if (pause.value.recurring_end_date) {
-    postBody.recurring_end_date = pause.value.recurring_end_date; // Das Datum sollte im Format YYYY-MM-DD sein
+    postBody.recurring_end_date = pause.value.recurring_end_date;
   }
 
+  saving.value = true;
   try {
-    await api.updatePause(id, postBody);
-    notificationStore.status = "Erfolg";
-    notificationStore.message = "Pause wurde bearbeitet";
-    notificationStore.show = true;
-  } catch {
-    notificationStore.status = "Fehler";
-    notificationStore.message = "Etwas ist schief gelaufen";
-    notificationStore.show = true;
-  }
-};
-
-const cancelpause = async (id) => {
-  if (!confirm("Willst du diese Pause wirklich löschen?")) {
-    return;
-  }
-  try {
-    await api.deletePause(id);
-    window.alert("Pause wurde gelöscht");
-    router.push("/admin");
+    await api.updatePause(pauseId.value, postBody);
+    toast.success("Pause wurde gespeichert.");
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Löschen fehlgeschlagen";
-    window.alert(message);
+    toast.fromError(error, "Pause konnte nicht gespeichert werden.");
+  } finally {
+    saving.value = false;
   }
 };
+
+const removePause = async () => {
+  const ok = await confirm({
+    title: "Pause löschen?",
+    body: "Bei wiederkehrenden Pausen werden alle Termine dieser Serie entfernt.",
+    confirmLabel: "Löschen",
+    danger: true,
+  });
+  if (!ok) return;
+
+  deleting.value = true;
+  try {
+    await api.deletePause(pauseId.value);
+    toast.success("Pause wurde gelöscht.");
+    await router.push("/admin");
+  } catch (error) {
+    toast.fromError(error, "Löschen fehlgeschlagen.");
+  } finally {
+    deleting.value = false;
+  }
+};
+
+onMounted(async () => {
+  await Promise.all([fetchStaff(), fetchPause()]);
+});
 </script>
+
+<style scoped>
+.pause {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.pause__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.625rem;
+}
+
+.pause__actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+</style>
 
 <style>
 #usercentrics-root {

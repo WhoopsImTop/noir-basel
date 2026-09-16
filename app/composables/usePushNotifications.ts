@@ -40,7 +40,7 @@ function formatApiError(error: unknown): string {
       return "Nicht angemeldet — bitte erneut einloggen.";
     }
     if (error.status === 403) {
-      return "Keine Berechtigung — Admin-Account verwenden.";
+      return "Keine Berechtigung für Benachrichtigungen mit diesem Account.";
     }
     return error.message;
   }

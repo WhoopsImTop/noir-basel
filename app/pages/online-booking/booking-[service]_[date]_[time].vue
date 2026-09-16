@@ -331,6 +331,7 @@ const loadCheckout = async () => {
     const response = await api.getCheckout(serviceIds.value, date.value, time.value, {
       voucherCode: appliedVoucherCode.value || undefined,
       email: form.email || undefined,
+      employeeId: employeeId.value || undefined,
     });
     applyCheckoutResponse(response);
   } catch (error) {

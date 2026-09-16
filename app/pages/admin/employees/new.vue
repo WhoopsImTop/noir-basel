@@ -1,58 +1,53 @@
 <template>
-  <div class="admin-page px-4">
-    <div class="flex items-center justify-between">
-      <h2 class="text-sm font-medium text-neutral-200">Mitarbeiter anlegen</h2>
-      <nuxt-link to="/admin/employees" class="rounded bg-neutral-700 px-4 py-2 text-xs text-white">
-        Abbrechen
-      </nuxt-link>
-    </div>
-    <hr class="my-2 border-neutral-600" />
-    <form class="flex flex-col gap-3 rounded bg-neutral-800 p-4" @submit.prevent="submit">
-      <label class="text-sm text-neutral-200">
-        Name
-        <input v-model="form.name" required class="mt-1 w-full rounded border border-neutral-700 bg-neutral-900 p-2" />
-      </label>
-      <label class="text-sm text-neutral-200">
-        Anzeigename
-        <input v-model="form.display_name" class="mt-1 w-full rounded border border-neutral-700 bg-neutral-900 p-2" />
-      </label>
-      <label class="text-sm text-neutral-200">
-        E-Mail
-        <input v-model="form.email" type="email" required class="mt-1 w-full rounded border border-neutral-700 bg-neutral-900 p-2" />
-      </label>
-      <label class="text-sm text-neutral-200">
-        Passwort
-        <input v-model="form.password" type="password" required minlength="8" class="mt-1 w-full rounded border border-neutral-700 bg-neutral-900 p-2" />
-      </label>
-      <fieldset class="text-sm text-neutral-200">
-        <legend class="mb-2">Leistungen</legend>
-        <label v-for="service in services" :key="service.id" class="mb-1 flex items-center gap-2">
-          <input v-model="form.service_ids" type="checkbox" :value="service.id" />
-          {{ service.name }}
-        </label>
-      </fieldset>
-      <p v-if="errorMessage" class="text-sm text-red-400">{{ errorMessage }}</p>
-      <button type="submit" class="rounded bg-gold-600 px-4 py-2 text-xs text-white" :disabled="loading">
-        {{ loading ? "Speichern…" : "Anlegen" }}
-      </button>
+  <div class="admin-page">
+    <PageHeader title="Mitarbeiter anlegen" back-to="/admin/employees" />
+
+    <form class="form" @submit.prevent="submit">
+      <AppSection title="Zugang">
+        <AppField v-model="form.name" label="Name" autocomplete="name" required :error="errors.name" />
+        <AppField v-model="form.display_name" label="Anzeigename" hint="Erscheint im Kalender und online." />
+        <AppField v-model="form.email" label="E-Mail" type="email" autocomplete="email" required :error="errors.email" />
+        <AppField
+          v-model="form.password"
+          label="Passwort"
+          type="password"
+          autocomplete="new-password"
+          required
+          hint="Mindestens 8 Zeichen."
+          :error="errors.password"
+        />
+
+        <MultiSelectSheet
+          v-model="form.service_ids"
+          label="Leistungen"
+          placeholder="Keine Leistungen zugeordnet"
+          :options="services.map((service) => ({ value: service.id, label: service.name }))"
+        />
+      </AppSection>
+
+      <div class="form__actions">
+        <AppButton variant="secondary" to="/admin/employees">Abbrechen</AppButton>
+        <AppButton variant="primary" type="submit" :loading="loading">Anlegen</AppButton>
+      </div>
     </form>
   </div>
 </template>
 
 <script setup lang="ts">
 import type { Service } from "~/types/booking";
-import { isApiError } from "~/utils/api";
 
 definePageMeta({ layout: "admin", middleware: "auth" });
 defineI18nRoute(false);
 
 const api = useBookingApi();
 const router = useRouter();
+const toast = useToast();
 const { isAdmin } = useAuth();
 
 const services = ref<Service[]>([]);
 const loading = ref(false);
-const errorMessage = ref("");
+const errors = ref<Record<string, string>>({});
+
 const form = reactive({
   name: "",
   display_name: "",
@@ -66,19 +61,50 @@ onMounted(async () => {
     await router.replace("/admin");
     return;
   }
-  services.value = await api.getServices(true);
+  try {
+    services.value = await api.getServices(true);
+  } catch {
+    services.value = [];
+  }
 });
 
 const submit = async () => {
+  const next: Record<string, string> = {};
+  if (!form.name.trim()) next.name = "Name fehlt.";
+  if (!form.email.trim()) next.email = "E-Mail fehlt.";
+  if (form.password.length < 8) next.password = "Mindestens 8 Zeichen.";
+  errors.value = next;
+  if (Object.keys(next).length > 0) {
+    toast.error("Bitte die markierten Felder prüfen.", "Angaben fehlen");
+    return;
+  }
+
   loading.value = true;
-  errorMessage.value = "";
   try {
     const employee = await api.createEmployee({ ...form });
+    toast.success("Mitarbeiter wurde angelegt.");
     await router.push(`/admin/employees/${employee.id}`);
   } catch (error) {
-    errorMessage.value = isApiError(error) ? error.message : "Anlegen fehlgeschlagen";
+    toast.fromError(error, "Anlegen fehlgeschlagen.");
   } finally {
     loading.value = false;
   }
 };
 </script>
+
+<style scoped>
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.form__actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.form__actions > * {
+  flex: 1 1 0;
+}
+</style>

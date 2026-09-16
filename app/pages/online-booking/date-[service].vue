@@ -326,7 +326,9 @@ const selectSlot = async (date: string, time: string) => {
   selectedTime.value = time;
   checkoutLoading.value = true;
   try {
-    const response = await api.getCheckout(serviceIds.value, date, time);
+    const response = await api.getCheckout(serviceIds.value, date, time, {
+      employeeId: selectedEmployeeId.value,
+    });
     checkoutItems.value = response.items ?? [];
     checkoutTotal.value =
       response.total ?? checkoutItems.value.reduce((sum, item) => sum + (item.price || 0), 0);

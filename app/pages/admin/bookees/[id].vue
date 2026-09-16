@@ -1,201 +1,157 @@
 <template>
-  <div class="px-4">
-    <div class="admin-page px-4">
-      <div v-if="!loadingData" class="w-full">
-        <div class="flex items-center justify-between">
-          <h2 class="text-lg font-medium text-neutral-200">
-            Termin zum
-            {{ appointment?.services[0]?.name }}
-          </h2>
-          <button
-            @click="router.push('/admin')"
-            class="bg-neutral-700 p-1.5 rounded-full"
-          >
-            <img src="/arrow-left.svg" alt="prev" />
-          </button>
-        </div>
-        <hr class="my-2 border-neutral-600" />
-        <div class="flex justify-end items-center">
-          <nuxt-link
-            v-if="canShowEdit"
-            class="bg-gold-600 text-white px-4 py-2 block rounded text-xs"
-            :to="'/admin/bookees/edit-' + appointment.id"
-          >
-            Buchung bearbeiten
-          </nuxt-link>
-        </div>
-        <div class="my-4 flex flex-col bg-neutral-800 rounded p-4">
-          <div
-            v-if="appointment.cancelled"
-            class="bg-red-900 rounded py-1 px-2 text-xs text-white mb-4"
-          >
-            {{ appointment.cancellationNotice }} am
-            {{ new Date(appointment.cancelled_at).toLocaleString("de-DE") }}
-          </div>
-          <div class="flex items-center justify-between w-full">
-            <div class="flex flex-col w-full mb-4">
-              <div class="mb-4">
-                <span class="font-bold text-neutral-200">Name:</span>
-                <br />
-                <nuxt-link
-                  class="text-md text-neutral-200 underline"
-                  :to="'/admin/reporting/customer/' + appointment.customer.id"
-                >
-                  {{ appointment.customer.name }}
-                </nuxt-link>
-              </div>
+  <div class="admin-page">
+    <PageHeader :title="pageTitle" :subtitle="pageSubtitle" back-to="/admin">
+      <template v-if="canShowEdit && appointment" #trailing>
+        <AppIconButton label="Buchung bearbeiten" :to="`/admin/bookees/edit-${appointment.id}`">
+          <AppIcon name="edit" />
+        </AppIconButton>
+      </template>
+    </PageHeader>
 
-              <div class="mb-4">
-                <span class="font-bold text-neutral-200">Datum:</span>
-                <br />
-                <span class="text-md text-neutral-200">
-                  {{
-                    new Date(appointment.date).toLocaleDateString("de-DE", {
-                      weekday: "long",
-                      year: "numeric",
-                      month: "long",
-                      day: "numeric",
-                    })
-                  }}
-                  um {{ appointment.time }}
-                </span>
-              </div>
+    <AppSkeleton v-if="loading" :lines="4" variant="card" label="Buchung wird geladen" />
 
-              <div class="mb-4">
-                <span class="font-bold text-neutral-200">Email:</span>
-                <br />
-                <span class="text-md text-neutral-200">{{
-                  appointment.customer.email
-                }}</span>
-              </div>
+    <ErrorState v-else-if="loadError" :message="loadError" :retrying="loading" @retry="fetchAppointment" />
 
-              <div class="mb-4">
-                <span class="font-bold text-neutral-200">Telefon:</span>
-                <br />
-                <a
-                  v-if="appointment.customer.customer_details?.phone"
-                  :href="'tel:' + appointment.customer.customer_details.phone"
-                  class="text-md text-gold-400 underline"
-                >
-                  {{ appointment.customer.customer_details.phone }}
-                </a>
-                <a
-                  v-if="appointment.customer.customer_details?.phone"
-                  :href="whatsappLink"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  class="ml-3 text-xs text-neutral-400 underline"
-                >
-                  WhatsApp
-                </a>
-              </div>
-
-              <div class="mb-4" v-if="appointment.notes">
-                <span class="font-bold text-neutral-200">Notiz:</span>
-                <br />
-                <span class="text-md text-neutral-200">{{
-                  appointment.customer.customer_details.notes
-                }}</span>
-              </div>
-
-              <div class="mb-4" v-if="appointment.instagram">
-                <span class="font-bold text-neutral-200">Instagram:</span>
-                <br />
-                <span class="text-md text-neutral-200">
-                  {{ appointment.customer.customer_details.instagram }}
-                </span>
-              </div>
-
-              <div class="mb-4" v-if="appointment.birthday">
-                <span class="font-bold text-neutral-200">Geburtstag:</span>
-                <br />
-                <span class="text-md text-neutral-200">
-                  {{ appointment.customer.customer_details.birthday }}
-                </span>
-              </div>
-
-              <div class="mb-4">
-                <span class="font-bold text-neutral-200"
-                  >Gebuchte Leistung:</span
-                >
-                <br />
-                <div
-                  v-for="service in appointment.services"
-                  :key="service.id"
-                  class="flex justify-between items-center"
-                >
-                  <span class="text-md text-neutral-200">{{
-                    service.name
-                  }}</span>
-                  <span class="text-md text-neutral-200"
-                    >{{ service.price }} CHF</span
-                  >
-                </div>
-                <br />
-                <span
-                  class="text-md text-neutral-200"
-                  :class="appointment.edited_duration ? 'line-through' : ''"
-                >
-                  {{
-                    appointment.services
-                      ?.map((service) => service.step)
-                      .reduce((a, b) => a + b)
-                  }}
-                  Minuten
-                </span>
-                <br />
-                <span
-                  class="text-md text-neutral-200"
-                  v-if="appointment.edited_duration"
-                >
-                  {{ appointment.edited_duration }} Minuten
-                </span>
-                <div class="mt-4">
-                  <span class="font-bold text-neutral-200"
-                    >Gesamtpreis beim Buchen:</span
-                  ><br />
-                  <span class="text-xs text-neutral-200"
-                    >Bspw. Buchungen vor einer Preisanpassung</span
-                  >
-                  <br />
-                  <p class="text-md text-neutral-200 mt-2">
-                    {{ appointment.amount }} € / CHF
-                  </p>
-                </div>
-              </div>
-
-              <button
-                v-if="canShowCancel && !appointment.cancelled"
-                class="bg-gold-600 text-white px-4 py-2 block w-full rounded mt-4 text-xs"
-                @click="cancelAppointment(appointment.id)"
-              >
-                Termin stornieren
-              </button>
-            </div>
-          </div>
-        </div>
+    <div v-else-if="appointment" class="detail">
+      <div v-if="appointment.cancelled" class="detail__cancelled" role="status">
+        {{ appointment.cancellationNotice || "Storniert" }}
+        <template v-if="appointment.cancelled_at">
+          am {{ new Date(appointment.cancelled_at).toLocaleString("de-DE") }}
+        </template>
       </div>
-      <div
-        v-if="loadingData"
-        class="text-center py-4 mt-4 flex items-center flex-col justify-center"
+
+      <AppSection title="Kunde">
+        <ListRow
+          :title="appointment.customer?.name || 'Unbekannt'"
+          :subtitle="appointment.customer?.email"
+          :to="appointment.customer?.id ? `/admin/reporting/customer/${appointment.customer.id}` : undefined"
+        />
+
+        <div v-if="phone" class="detail__contact">
+          <AppButton variant="secondary" :href="`tel:${phone}`">
+            <template #icon><span class="detail__btn-icon"><AppIcon name="phone" /></span></template>
+            Anrufen
+          </AppButton>
+          <AppButton variant="secondary" :href="whatsappLink" target="_blank" rel="noopener noreferrer">
+            <template #icon><span class="detail__btn-icon"><AppIcon name="message" /></span></template>
+            WhatsApp
+          </AppButton>
+        </div>
+
+        <dl class="detail__list">
+          <div v-if="details.notes">
+            <dt>Notiz</dt>
+            <dd>{{ details.notes }}</dd>
+          </div>
+          <div v-if="details.instagram">
+            <dt>Instagram</dt>
+            <dd>{{ details.instagram }}</dd>
+          </div>
+          <div v-if="details.birthday">
+            <dt>Geburtstag</dt>
+            <dd>{{ details.birthday }}</dd>
+          </div>
+        </dl>
+      </AppSection>
+
+      <AppSection title="Termin">
+        <dl class="detail__list">
+          <div>
+            <dt>Datum</dt>
+            <dd>{{ formattedDate }}</dd>
+          </div>
+          <div>
+            <dt>Uhrzeit</dt>
+            <dd>{{ appointment.time }}</dd>
+          </div>
+          <div v-if="employeeName">
+            <dt>Mitarbeiter</dt>
+            <dd>{{ employeeName }}</dd>
+          </div>
+          <div>
+            <dt>Dauer</dt>
+            <dd>
+              <span :class="{ 'detail__struck': !!appointment.edited_duration }">
+                {{ baseDuration }} Minuten
+              </span>
+              <template v-if="appointment.edited_duration">
+                · {{ appointment.edited_duration }} Minuten
+              </template>
+            </dd>
+          </div>
+        </dl>
+      </AppSection>
+
+      <AppSection title="Leistungen">
+        <ul class="detail__services">
+          <li v-for="service in appointment.services || []" :key="service.id">
+            <span>{{ service.name }}</span>
+            <span>{{ service.price }} CHF</span>
+          </li>
+        </ul>
+
+        <div class="detail__total">
+          <span>Gesamtpreis beim Buchen</span>
+          <span>{{ appointment.amount ?? "—" }} CHF</span>
+        </div>
+        <p class="detail__note">Buchungen vor einer Preisanpassung behalten ihren alten Preis.</p>
+      </AppSection>
+
+      <AppButton
+        v-if="canShowCancel && !appointment.cancelled"
+        variant="danger"
+        block
+        :loading="cancelling"
+        @click="cancelAppointment"
       >
-        <img src="/loading.svg" alt="loading" class="animate-spin h-8 w-8" />
-        <p class="text-neutral-400 mt-4">Lade Buchung...</p>
-      </div>
+        Termin stornieren
+      </AppButton>
     </div>
   </div>
 </template>
 
 <script setup>
-import { isApiError } from "~/utils/api";
-
 const route = useRoute();
 const router = useRouter();
 const api = useBookingApi();
+const toast = useToast();
+const { confirm } = useConfirm();
 const { isAdmin, canEditAppointments, canCancelAppointments, getUser } = useAuth();
 
-const loadingData = ref(true);
-const appointment = ref({});
+const loading = ref(true);
+const loadError = ref("");
+const cancelling = ref(false);
+const appointment = ref(null);
+
+const details = computed(() => appointment.value?.customer?.customer_details ?? {});
+const phone = computed(() => details.value.phone || "");
+
+const pageTitle = computed(() => appointment.value?.customer?.name || "Buchung");
+
+const pageSubtitle = computed(() => {
+  const services = (appointment.value?.services || []).map((service) => service.name).join(", ");
+  return services || undefined;
+});
+
+const formattedDate = computed(() => {
+  if (!appointment.value?.date) return "—";
+  return new Date(`${appointment.value.date}T12:00:00`).toLocaleDateString("de-DE", {
+    weekday: "long",
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+  });
+});
+
+const employeeName = computed(() => {
+  const employee = appointment.value?.employee;
+  if (!employee) return "";
+  return employee.display_name || employee.staff_name || employee.name || "";
+});
+
+const baseDuration = computed(() =>
+  (appointment.value?.services || []).reduce((total, service) => total + (service.step || 0), 0),
+);
 
 const isOwnAppointment = computed(() => {
   const me = getUser();
@@ -211,35 +167,133 @@ const canShowCancel = computed(
   () => isAdmin.value || (canCancelAppointments.value && isOwnAppointment.value),
 );
 
-const whatsappLink = computed(() => {
-  const phone = appointment.value?.customer?.customer_details?.phone;
-  if (!phone) {
-    return "";
-  }
-  const digits = phone.replace(/\D/g, "");
-  return `https://wa.me/${digits}`;
-});
+const whatsappLink = computed(() =>
+  phone.value ? `https://wa.me/${phone.value.replace(/\D/g, "")}` : "",
+);
 
 const fetchAppointment = async () => {
-  appointment.value = await api.getAppointment(route.params.id);
-  loadingData.value = false;
-};
-fetchAppointment();
-
-const cancelAppointment = async (id) => {
-  if (!confirm("Willst du diese Buchung wirklich stornieren?")) {
-    return;
-  }
+  loading.value = true;
+  loadError.value = "";
   try {
-    await api.cancelAppointmentAdmin(id);
-    window.alert("Buchung wurde storniert");
+    appointment.value = await api.getAppointment(route.params.id);
+  } catch (error) {
+    loadError.value = error instanceof Error ? error.message : "Buchung konnte nicht geladen werden.";
+  } finally {
+    loading.value = false;
+  }
+};
+
+const cancelAppointment = async () => {
+  const ok = await confirm({
+    title: "Buchung stornieren?",
+    body: "Der Kunde wird über die Stornierung informiert.",
+    confirmLabel: "Stornieren",
+    danger: true,
+  });
+  if (!ok) return;
+
+  cancelling.value = true;
+  try {
+    await api.cancelAppointmentAdmin(appointment.value.id);
+    toast.success("Buchung wurde storniert.");
     router.push("/admin");
   } catch (error) {
-    const message = isApiError(error) ? error.message : "Stornierung fehlgeschlagen";
-    window.alert(message);
+    toast.fromError(error, "Stornierung fehlgeschlagen.");
+  } finally {
+    cancelling.value = false;
   }
 };
+
+fetchAppointment();
 </script>
+
+<style scoped>
+.detail {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.detail__cancelled {
+  padding: 0.625rem 0.875rem;
+  border: 1px solid rgba(185, 28, 28, 0.6);
+  border-radius: 0.625rem;
+  font-size: 0.8125rem;
+  color: #fecaca;
+  background-color: var(--admin-danger-soft, rgba(185, 28, 28, 0.14));
+}
+
+.detail__contact {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.detail__contact > * {
+  flex: 1 1 0;
+}
+
+.detail__btn-icon {
+  display: inline-flex;
+  width: 1rem;
+  height: 1rem;
+}
+
+.detail__list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.detail__list dt {
+  font-size: 0.6875rem;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #8f8f8f;
+}
+
+.detail__list dd {
+  margin-top: 0.125rem;
+  font-size: 0.9375rem;
+  color: #e5e5e5;
+  overflow-wrap: anywhere;
+}
+
+.detail__struck {
+  text-decoration: line-through;
+  color: #737373;
+}
+
+.detail__services {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.detail__services li {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-size: 0.875rem;
+  color: #e5e5e5;
+}
+
+.detail__total {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--admin-border-soft, #2f2f2f);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  color: #fff;
+}
+
+.detail__note {
+  font-size: 0.75rem;
+  color: #737373;
+}
+</style>
 
 <style>
 #usercentrics-root {

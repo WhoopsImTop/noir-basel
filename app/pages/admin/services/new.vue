@@ -1,120 +1,132 @@
 <template>
-  <div class="admin-page px-4">
-    <div class="flex justify-between items-center">
-      <h2 class="text-md font-medium text-neutral-200 text-sm">
-        Leistung hinzufügen
-      </h2>
-      <nuxt-link
-        to="/admin/services"
-        class="bg-gold-600 text-white px-4 py-2 rounded text-xs"
-        >Abbrechen</nuxt-link
-      >
-    </div>
-    <hr class="my-2 border-neutral-600" />
-    <div class="my-4 flex flex-col bg-neutral-800 rounded p-4">
-      <div class="flex items-center justify-between w-full">
-        <div class="flex flex-col w-full mb-4">
-          <label class="flex flex-col text-neutral-200 text-sm">
-            Name der Leistung
-            <input
-              type="text"
-              v-model="serviceData.name"
-              class="border bg-neutral-800 border-neutral-700 rounded p-2"
-              placeholder="Name"
-          /></label>
-          <label class="flex flex-col mt-4 text-neutral-200 text-sm">
-            Beschreibung der Leistung
-            <textarea
-              v-model="serviceData.description"
-              class="border bg-neutral-800 border-neutral-700 rounded p-2 mt-2"
-              placeholder="Beschreibung"
-            ></textarea>
-          </label>
-          <label class="flex flex-col mt-4 text-neutral-200 text-sm">
-            Dauer der Leistung
-            <input
-              type="number"
-              v-model="serviceData.step"
-              class="border bg-neutral-800 border-neutral-700 rounded p-2 mt-2"
-              placeholder="Dauer in Minuten"
-            />
-          </label>
-          <label class="flex flex-col mt-4 text-neutral-200 text-sm">
-            Preis der Leistung
-            <input
-              type="number"
-              v-model="serviceData.price"
-              class="border bg-neutral-800 border-neutral-700 rounded p-2 mt-2"
-              placeholder="Preis in Euro"
-            />
-          </label>
-          <label class="flex flex-col mt-4 text-neutral-200 text-sm">
-            Kategorie
-            <select
-              v-model="serviceData.category_id"
-              class="border bg-neutral-800 border-neutral-700 rounded p-2 mt-2 text-neutral-200"
-            >
-              <option :value="null">Keine Kategorie</option>
-              <option
-                v-for="category in categories"
-                :key="category.id"
-                :value="category.id"
-              >
-                {{ category.name }}
-              </option>
-            </select>
-          </label>
+  <div class="admin-page">
+    <PageHeader title="Leistung anlegen" back-to="/admin/services" />
+
+    <form class="form" @submit.prevent="saveService">
+      <AppSection title="Leistung">
+        <AppField v-model="form.name" label="Name" placeholder="z. B. Herrenschnitt" required :error="errors.name" />
+        <AppField v-model="form.description" label="Beschreibung" textarea :rows="3" />
+
+        <div class="form__grid">
+          <AppField
+            v-model="form.step"
+            label="Dauer (Min)"
+            type="number"
+            inputmode="numeric"
+            min="0"
+            step="5"
+            required
+            :error="errors.step"
+          />
+          <AppField
+            v-model="form.price"
+            label="Preis (CHF)"
+            type="number"
+            inputmode="decimal"
+            min="0"
+            step="0.05"
+            required
+            :error="errors.price"
+          />
         </div>
+
+        <AppSelect
+          v-model="form.category_id"
+          label="Kategorie"
+          numeric
+          placeholder="Keine Kategorie"
+          :options="categories.map((category) => ({ value: category.id, label: category.name }))"
+        />
+      </AppSection>
+
+      <div class="form__actions">
+        <AppButton variant="secondary" to="/admin/services">Abbrechen</AppButton>
+        <AppButton variant="primary" type="submit" :loading="saving">Speichern</AppButton>
       </div>
-      <button
-        class="bg-gold-600 text-white px-4 py-2 block w-full rounded mt-4 text-xs"
-        @click="saveService"
-      >
-        Speichern
-      </button>
-    </div>
+    </form>
   </div>
 </template>
 
 <script setup>
 const api = useBookingApi();
+const router = useRouter();
+const toast = useToast();
 
 const { data: categoriesData } = await useAsyncData("categories-for-service", () =>
   api.getServiceCategories(),
 );
 const categories = computed(() => categoriesData.value ?? []);
 
-const serviceData = ref({
+const saving = ref(false);
+const errors = ref({});
+
+const form = ref({
   name: "",
   description: "",
-  step: 0,
+  step: 30,
   price: 0,
   category_id: null,
 });
 
+const validate = () => {
+  const next = {};
+  if (!form.value.name.trim()) next.name = "Name fehlt.";
+  if (!(Number(form.value.step) > 0)) next.step = "Dauer muss grösser als 0 sein.";
+  if (!(Number(form.value.price) >= 0)) next.price = "Preis darf nicht negativ sein.";
+  errors.value = next;
+  return Object.keys(next).length === 0;
+};
+
 const saveService = async () => {
+  if (!validate()) {
+    toast.error("Bitte die markierten Felder prüfen.", "Angaben fehlen");
+    return;
+  }
+
+  saving.value = true;
   try {
     await api.createService({
-      name: serviceData.value.name,
-      description: serviceData.value.description,
-      step: serviceData.value.step,
-      price: serviceData.value.price,
-      category_id: serviceData.value.category_id,
+      name: form.value.name,
+      description: form.value.description,
+      step: Number(form.value.step),
+      price: Number(form.value.price),
+      category_id: form.value.category_id || null,
     });
-    alert("Leistung wurde erfolgreich erstellt");
-    serviceData.value = {
-      name: "",
-      description: "",
-      step: 0,
-      price: 0,
-    };
-  } catch {
-    alert("Fehler beim Erstellen der Leistung");
+    toast.success("Leistung wurde erstellt.");
+    await router.push("/admin/services");
+  } catch (error) {
+    toast.fromError(error, "Leistung konnte nicht erstellt werden.");
+  } finally {
+    saving.value = false;
   }
 };
 </script>
 
+<style scoped>
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.form__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.625rem;
+}
+
+.form__actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.form__actions > * {
+  flex: 1 1 0;
+}
+</style>
+
 <style>
 #usercentrics-root {
   display: none;
-}</style>
+}
+</style>

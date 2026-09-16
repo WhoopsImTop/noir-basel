@@ -26,6 +26,15 @@ interface SettingsResponse {
   [key: string]: string | number | null;
 }
 
+export interface CalendarFeed {
+  url: string;
+  webcal_url: string;
+  /** "all" bei Admin-Konten — deren Feed enthält den kompletten Salonkalender. */
+  scope: "all" | "own";
+  employee?: { id: number; name: string; email?: string | null };
+  message?: string;
+}
+
 export interface PriceAdjustment {
   id: number;
   start_date: string;
@@ -154,7 +163,7 @@ export const useBookingApi = () => {
     serviceIds: number[],
     date: string,
     time: string,
-    options?: { voucherCode?: string; email?: string },
+    options?: { voucherCode?: string; email?: string; employeeId?: number | null },
   ) => {
     const params = new URLSearchParams({
       service_id: toCsv(serviceIds),
@@ -166,6 +175,9 @@ export const useBookingApi = () => {
     }
     if (options?.email) {
       params.set("email", options.email);
+    }
+    if (options?.employeeId) {
+      params.set("employee_id", String(options.employeeId));
     }
     return apiRequest<CheckoutResponse>(`/v2/checkout?${params.toString()}`);
   };
@@ -224,11 +236,43 @@ export const useBookingApi = () => {
   const login = (email: string, password: string) =>
     apiRequest<{
       access_token: string;
+      token_type?: string;
+      expires_in?: number;
+      expires_at?: string;
       role?: string;
-      user?: { id: number; name: string; email: string; role?: string; display_name?: string | null };
+      user?: {
+        id: number;
+        name: string;
+        email: string;
+        role?: string;
+        display_name?: string | null;
+        can_edit_appointments?: boolean;
+        can_cancel_appointments?: boolean;
+      };
     }>("/login", {
       method: "POST",
       body: { email, password },
+      skipAuthRefresh: true,
+    });
+
+  const logoutApi = () =>
+    apiRequest<{ message?: string }>("/logout", {
+      method: "POST",
+      auth: true,
+      skipAuthRefresh: true,
+    });
+
+  const refreshSession = () =>
+    apiRequest<{
+      access_token: string;
+      expires_in?: number;
+      expires_at?: string;
+      role?: string;
+      user?: { id: number; name: string; email: string; role?: string };
+    }>("/refresh", {
+      method: "POST",
+      auth: true,
+      skipAuthRefresh: true,
     });
 
   const getBookees = (
@@ -406,6 +450,21 @@ export const useBookingApi = () => {
       auth: true,
     });
 
+  const getCalendarFeed = () =>
+    apiRequest<CalendarFeed>("/me/calendar-feed", { auth: true });
+
+  const rotateCalendarFeed = () =>
+    apiRequest<CalendarFeed>("/me/calendar-feed/rotate", { method: "POST", auth: true });
+
+  const getEmployeeCalendarFeed = (id: number | string) =>
+    apiRequest<CalendarFeed>(`/employees/${id}/calendar-feed`, { auth: true });
+
+  const rotateEmployeeCalendarFeed = (id: number | string) =>
+    apiRequest<CalendarFeed>(`/employees/${id}/calendar-feed/rotate`, {
+      method: "POST",
+      auth: true,
+    });
+
   return {
     getServices,
     getTopSellerServices,
@@ -438,6 +497,8 @@ export const useBookingApi = () => {
     getReschedulePreview,
     submitReschedule,
     login,
+    logoutApi,
+    refreshSession,
     getBookees,
     getAppointment,
     updateAppointment,
@@ -475,6 +536,10 @@ export const useBookingApi = () => {
     getPushVapidPublicKey,
     subscribePush,
     unsubscribePush,
+    getCalendarFeed,
+    rotateCalendarFeed,
+    getEmployeeCalendarFeed,
+    rotateEmployeeCalendarFeed,
     getVouchers,
     getVoucher,
     createVoucher,

@@ -1,39 +1,28 @@
 <template>
-  <div class="admin-page px-4">
-    <div class="flex justify-between items-center">
-      <h2 class="text-sm font-medium text-neutral-200">Kategorie bearbeiten</h2>
-      <nuxt-link
-        to="/admin/categories"
-        class="bg-gold-600 text-white px-4 py-2 rounded text-xs"
-        >Abbrechen</nuxt-link
-      >
-    </div>
-    <hr class="my-2 border-neutral-600" />
-    <div v-if="form" class="my-4 flex flex-col bg-neutral-800 rounded p-4">
-      <label class="flex flex-col text-neutral-200 text-sm">
-        Name
-        <input
-          v-model="form.name"
-          type="text"
-          class="border bg-neutral-800 border-neutral-700 rounded p-2 mt-2"
-        />
-      </label>
-      <label class="flex flex-col mt-4 text-neutral-200 text-sm">
-        Reihenfolge
-        <input
-          v-model.number="form.sort_order"
+  <div class="admin-page">
+    <PageHeader title="Kategorie bearbeiten" :subtitle="form?.name" back-to="/admin/categories" />
+
+    <AppSkeleton v-if="!form" :lines="2" variant="card" label="Kategorie wird geladen" />
+
+    <form v-else class="form" @submit.prevent="saveCategory">
+      <AppSection title="Kategorie">
+        <AppField v-model="form.name" label="Name" required :error="errors.name" />
+        <AppField
+          v-model="form.sort_order"
+          label="Reihenfolge"
           type="number"
+          inputmode="numeric"
           min="0"
-          class="border bg-neutral-800 border-neutral-700 rounded p-2 mt-2"
+          step="1"
+          hint="Kleinere Zahlen erscheinen weiter oben."
         />
-      </label>
-      <button
-        class="bg-gold-600 text-white px-4 py-2 block w-full rounded mt-4 text-xs"
-        @click="saveCategory"
-      >
-        Aktualisieren
-      </button>
-    </div>
+      </AppSection>
+
+      <div class="form__actions">
+        <AppButton variant="secondary" to="/admin/categories">Abbrechen</AppButton>
+        <AppButton variant="primary" type="submit" :loading="saving">Speichern</AppButton>
+      </div>
+    </form>
   </div>
 </template>
 
@@ -41,8 +30,11 @@
 const api = useBookingApi();
 const route = useRoute();
 const router = useRouter();
+const toast = useToast();
 
 const form = ref(null);
+const saving = ref(false);
+const errors = ref({});
 
 const { data } = await useAsyncData(`category-${route.params.id}`, async () => {
   const categories = await api.getServiceCategories();
@@ -59,17 +51,45 @@ watchEffect(() => {
 });
 
 const saveCategory = async () => {
-  if (!form.value) {
+  if (!form.value) return;
+  if (!form.value.name.trim()) {
+    errors.value = { name: "Name fehlt." };
     return;
   }
+  errors.value = {};
+
+  saving.value = true;
   try {
-    await api.updateServiceCategory(route.params.id, form.value);
+    await api.updateServiceCategory(route.params.id, {
+      name: form.value.name,
+      sort_order: Number(form.value.sort_order) || 0,
+    });
+    toast.success("Kategorie wurde gespeichert.");
     await router.push("/admin/categories");
-  } catch {
-    alert("Kategorie konnte nicht aktualisiert werden");
+  } catch (error) {
+    toast.fromError(error, "Kategorie konnte nicht aktualisiert werden.");
+  } finally {
+    saving.value = false;
   }
 };
 </script>
+
+<style scoped>
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.form__actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.form__actions > * {
+  flex: 1 1 0;
+}
+</style>
 
 <style>
 #usercentrics-root {

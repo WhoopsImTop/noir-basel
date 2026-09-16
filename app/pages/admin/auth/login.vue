@@ -1,42 +1,39 @@
 <template>
-  <div class="flex min-h-screen items-center justify-center p-4">
-    <div
-      class="w-full max-w-[450px] rounded border border-[#C0C0C0]/15 bg-[#1a1a1a] p-6"
-    >
-      <h1 class="text-center font-heading text-2xl tracking-[0.08em] text-white">
-        Admin
-      </h1>
-      <p class="mt-1 text-center text-xs uppercase tracking-[0.2em] text-[#C0C0C0]/55">
-        Anmelden
-      </p>
-      <hr class="my-6 border-[#C0C0C0]/15" />
-      <form class="flex flex-col gap-4" @submit.prevent="login">
-        <input
+  <div class="login">
+    <div class="login__card">
+      <h1 class="login__title font-heading">Admin</h1>
+      <p class="login__subtitle">Anmelden</p>
+
+      <form class="login__form" @submit.prevent="login">
+        <AppField
           v-model="email"
+          label="E-Mail"
           type="email"
-          name="email"
           autocomplete="email"
-          placeholder="E-Mail"
-          class="rounded border border-[#C0C0C0]/22 bg-[#0a0a0a]/50 px-3 py-2 text-white placeholder:text-white/35"
+          placeholder="name@noir-basel.com"
+          required
         />
-        <input
+        <AppField
           v-model="password"
+          label="Passwort"
           type="password"
-          name="password"
           autocomplete="current-password"
-          placeholder="Passwort"
-          class="rounded border border-[#C0C0C0]/22 bg-[#0a0a0a]/50 px-3 py-2 text-white placeholder:text-white/35"
+          placeholder="••••••••"
+          required
         />
-        <p v-if="errorMessage" class="text-center text-sm text-red-400">
-          {{ errorMessage }}
-        </p>
-        <button
+
+        <p v-if="errorMessage" class="login__error" role="alert">{{ errorMessage }}</p>
+
+        <AppButton
+          variant="primary"
+          size="lg"
           type="submit"
-          class="rounded bg-white px-4 py-2.5 text-xs font-medium uppercase tracking-[0.18em] text-[#0A0A0A] disabled:cursor-not-allowed disabled:opacity-40"
-          :disabled="loading || !email || !password"
+          block
+          :loading="loading"
+          :disabled="!email || !password"
         >
-          {{ loading ? "Lade…" : "Anmelden" }}
-        </button>
+          Anmelden
+        </AppButton>
       </form>
     </div>
   </div>
@@ -54,13 +51,12 @@ definePageMeta({
 });
 
 const { login: apiLogin } = useBookingApi();
+const router = useRouter();
 
 const email = ref("");
 const password = ref("");
 const loading = ref(false);
 const errorMessage = ref("");
-
-const router = useRouter();
 
 const login = async () => {
   loading.value = true;
@@ -72,23 +68,78 @@ const login = async () => {
     setSession(data);
     await router.push("/admin");
   } catch (error) {
-    if (error instanceof ApiError && error.status === 401) {
-      errorMessage.value = "Falsche E-Mail oder Passwort";
-    } else {
-      errorMessage.value = "Ein Fehler ist aufgetreten";
-    }
+    errorMessage.value =
+      error instanceof ApiError && error.status === 401
+        ? "Falsche E-Mail oder Passwort."
+        : "Anmeldung fehlgeschlagen. Bitte später erneut versuchen.";
   } finally {
     loading.value = false;
   }
 };
 </script>
 
+<style scoped>
+.login {
+  --tap-min: 44px;
+  --admin-gold: #8f6c3f;
+  --admin-gold-bright: #d4a574;
+  --admin-border: rgba(192, 192, 192, 0.22);
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100dvh;
+  padding: 1.5rem 1rem calc(1.5rem + env(safe-area-inset-bottom, 0px));
+  background-color: #171717;
+}
+
+.login__card {
+  width: 100%;
+  max-width: 26rem;
+  padding: 1.75rem 1.25rem;
+  border: 1px solid rgba(192, 192, 192, 0.15);
+  border-radius: 0.875rem;
+  background-color: #1a1a1a;
+}
+
+.login__title {
+  text-align: center;
+  font-size: 1.5rem;
+  letter-spacing: 0.08em;
+  color: #fff;
+}
+
+.login__subtitle {
+  margin-top: 0.25rem;
+  text-align: center;
+  font-size: 0.6875rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: rgba(192, 192, 192, 0.55);
+}
+
+.login__form {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  margin-top: 1.75rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid rgba(192, 192, 192, 0.15);
+}
+
+.login__error {
+  text-align: center;
+  font-size: 0.8125rem;
+  color: #fca5a5;
+}
+</style>
+
 <style>
 #usercentrics-root {
   display: none;
 }
 
-/* iOS: kein Auto-Zoom beim Fokus (Schriftgröße min. 16px) */
+/* Login läuft ohne Admin-Layout — die iOS-Zoom-Sperre muss hier separat greifen. */
 input:not([type="checkbox"]):not([type="radio"]) {
   font-size: 16px;
 }

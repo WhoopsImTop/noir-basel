@@ -1,142 +1,104 @@
 <template>
-  <div class="admin-page px-4">
-    <div class="flex justify-between items-center">
-      <h2 class="text-sm font-medium text-neutral-200">Reporting</h2>
-      <nuxt-link
-        to="/admin/reporting"
-        class="bg-gold-600 text-white px-4 py-2 rounded text-xs"
-      >
-        Zurück
-      </nuxt-link>
-    </div>
-    <hr class="my-2 border-neutral-600" />
+  <div class="admin-page">
+    <PageHeader title="Statistiken" :subtitle="MONTH_NAMES[selectedMonth - 1]" back-to="/admin/reporting" />
 
-    <div class="mt-4 grid gap-2 sm:grid-cols-2">
-      <select
-        v-model="selectedReport"
-        @change="fetchData"
-        class="w-full p-2 rounded-lg bg-neutral-700 text-neutral-100"
-      >
-        <option v-for="month in 12" :key="month" :value="month">
-          {{ monthNames[month - 1] }}
-        </option>
-      </select>
-      <select
-        v-model="selectedEmployeeId"
-        @change="fetchData"
-        class="w-full p-2 rounded-lg bg-neutral-700 text-neutral-100"
-      >
-        <option value="">Gesamt (alle Mitarbeiter)</option>
-        <option
-          v-for="employee in employees"
-          :key="employee.id"
-          :value="employee.id"
-        >
-          {{ employee.staff_name || employee.display_name || employee.name }}
-        </option>
-      </select>
-    </div>
-
-    <div class="mt-8 flex flex-col bg-neutral-800 rounded-lg p-4">
-      <p class="text-neutral-400 text-sm mb-4">Umsatz nach Kalenderwoche</p>
-      <div class="relative h-56 sm:h-64">
-        <canvas ref="revenueChart" />
+    <div class="stats">
+      <div class="stats__filters">
+        <AppSelect
+          :model-value="selectedMonth"
+          label="Monat"
+          numeric
+          :options="MONTH_NAMES.map((name, index) => ({ value: index + 1, label: name }))"
+          @update:model-value="onMonthChange(Number($event))"
+        />
+        <AppSelect
+          :model-value="selectedEmployeeId"
+          label="Mitarbeiter"
+          placeholder="Alle Mitarbeiter"
+          :options="employees.map((employee) => ({
+            value: String(employee.id),
+            label: employee.staff_name || employee.display_name || employee.name,
+          }))"
+          @update:model-value="onEmployeeChange(String($event))"
+        />
       </div>
-    </div>
 
-    <div class="mt-6">
-      <h3 class="text-sm font-medium text-neutral-200 mb-3">
-        Beliebte Leistungen ({{ monthNames[selectedReport - 1] }})
-      </h3>
-      <div v-if="rankedPopularServices.length" class="flex flex-col gap-2">
-        <div
-          v-for="(service, index) in rankedPopularServices"
-          :key="service.id"
-          class="flex items-center justify-between bg-neutral-800 rounded-lg px-4 py-3"
-        >
-          <span class="text-sm text-neutral-200">
-            <span class="text-neutral-500 mr-2">#{{ index + 1 }}</span>
-            {{ service.name }}
-          </span>
-          <span class="text-sm text-neutral-400 tabular-nums"
-            >{{ service.bookings_count }} Buchungen</span
-          >
+      <AppSection title="Umsatz nach Kalenderwoche">
+        <AppSkeleton v-if="loading" :lines="1" variant="card" label="Diagramm wird geladen" />
+        <div v-show="!loading" class="stats__chart">
+          <canvas ref="revenueChart" />
         </div>
-      </div>
-      <p v-else class="text-sm text-neutral-500 bg-neutral-800 rounded-lg px-4 py-3">
-        Für diesen Monat liegen noch keine Buchungen vor.
-      </p>
-    </div>
+      </AppSection>
 
-    <div class="mt-4 grid grid-cols-2 gap-2">
-      <div class="flex flex-col bg-neutral-800 rounded-lg p-2">
-        <p class="text-neutral-400 text-sm">Monatsbrutto</p>
-        <p class="text-white text-sm">{{ formatChf(revenueData.gross) }}</p>
-      </div>
-      <div class="flex flex-col bg-neutral-800 rounded-lg p-2">
-        <p class="text-neutral-400 text-sm">Brutto bis Heute</p>
-        <p class="text-white text-sm">
-          {{ formatChf(revenueData.revenue_until_today) }}
-        </p>
-      </div>
-      <div class="flex flex-col bg-neutral-800 rounded-lg p-2">
-        <p class="text-neutral-400 text-sm">Bereitstellungsgebühr System</p>
-        <p class="text-white text-sm">{{ formatChf(revenueData.gross * 0.025) }}</p>
-      </div>
-      <div class="flex flex-col bg-neutral-800 rounded-lg p-2">
-        <p class="text-neutral-400 text-sm">Bookings</p>
-        <p class="text-white text-sm">
-          {{ revenueData.total_bookings }} von
-          {{ parseInt(String(revenueData.total_possible_bookings)) || 0 }}
-          {{ bookingPercentage }}
-        </p>
-      </div>
-      <div
-        v-if="!selectedEmployeeId"
-        class="flex flex-col bg-neutral-800 rounded-lg p-2"
-      >
-        <p class="text-neutral-400 text-sm">Neukunden (letzter Monat)</p>
-        <p class="text-white text-sm">
-          {{ Math.round(revenueData.new_customers_last_month ?? 0) }} Kunden
-        </p>
-      </div>
-      <div
-        v-if="!selectedEmployeeId"
-        class="flex flex-col bg-neutral-800 rounded-lg p-2"
-      >
-        <p class="text-neutral-400 text-sm">Neukunden (aktueller Monat)</p>
-        <p class="text-white text-sm">
-          {{ Math.round(revenueData.new_customers_this_month ?? 0) }} Kunden
-          <span
-            class="inline-block text-right text-xs ml-2"
-            :class="{
-              'text-green-500': (revenueData.customer_growth_rate ?? 0) > 0,
-              'text-red-500': (revenueData.customer_growth_rate ?? 0) < 0,
-            }"
-            >{{
-              parseFloat(String(revenueData.customer_growth_rate ?? 0)).toFixed(2)
-            }}%</span
+      <AppSection title="Kennzahlen">
+        <AppSkeleton v-if="loading" :lines="3" variant="text" label="Kennzahlen werden geladen" />
+
+        <dl v-else class="stats__grid">
+          <div>
+            <dt>Monatsbrutto</dt>
+            <dd>{{ formatChf(revenueData.gross) }}</dd>
+          </div>
+          <div>
+            <dt>Brutto bis heute</dt>
+            <dd>{{ formatChf(revenueData.revenue_until_today) }}</dd>
+          </div>
+          <div>
+            <dt>Systemgebühr</dt>
+            <dd>{{ formatChf((revenueData.gross || 0) * 0.025) }}</dd>
+          </div>
+          <div>
+            <dt>Buchungen</dt>
+            <dd>
+              {{ revenueData.total_bookings ?? 0 }}
+              <span class="stats__muted">
+                von {{ parseInt(String(revenueData.total_possible_bookings)) || 0 }}
+                {{ bookingPercentage }}
+              </span>
+            </dd>
+          </div>
+          <div v-if="!selectedEmployeeId">
+            <dt>Neukunden letzter Monat</dt>
+            <dd>{{ Math.round(revenueData.new_customers_last_month ?? 0) }}</dd>
+          </div>
+          <div v-if="!selectedEmployeeId">
+            <dt>Neukunden aktueller Monat</dt>
+            <dd>
+              {{ Math.round(revenueData.new_customers_this_month ?? 0) }}
+              <span class="stats__growth" :class="growthClass">{{ growthLabel }}</span>
+            </dd>
+          </div>
+        </dl>
+      </AppSection>
+
+      <AppSection title="Beliebte Leistungen" flush>
+        <AppSkeleton v-if="loading" :lines="3" variant="card" label="Leistungen werden geladen" />
+
+        <EmptyState
+          v-else-if="rankedPopularServices.length === 0"
+          title="Keine Buchungen in diesem Monat"
+        />
+
+        <template v-else>
+          <ListRow
+            v-for="(service, index) in rankedPopularServices"
+            :key="service.id"
+            :title="service.name"
+            :subtitle="`${service.bookings_count} Buchungen`"
           >
-        </p>
-      </div>
+            <template #leading>
+              <span class="stats__rank">{{ index + 1 }}</span>
+            </template>
+          </ListRow>
+        </template>
+      </AppSection>
     </div>
-
   </div>
 </template>
 
 <script setup>
-import { ref, onMounted, onBeforeUnmount, computed, nextTick } from "vue";
 import Chart from "chart.js/auto";
 
-const api = useBookingApi();
-const selectedReport = ref(new Date().getMonth() + 1);
-const selectedEmployeeId = ref("");
-const employees = ref([]);
-const revenueData = ref({});
-const revenueChart = ref(null);
-let chartInstance = null;
-
-const monthNames = [
+const MONTH_NAMES = [
   "Januar",
   "Februar",
   "März",
@@ -151,18 +113,27 @@ const monthNames = [
   "Dezember",
 ];
 
+const api = useBookingApi();
+const toast = useToast();
+
+const selectedMonth = ref(new Date().getMonth() + 1);
+const selectedEmployeeId = ref("");
+const employees = ref([]);
+const revenueData = ref({});
+const loading = ref(true);
+
+const revenueChart = ref(null);
+let chartInstance = null;
+
 const weekCharts = computed(() => {
   const weekly = revenueData.value.weekly_revenue ?? {};
-  const entries = Object.entries(weekly).slice(0, 4);
-  const charts = entries.map(([label, value]) => ({
-    label,
-    value: Number(value) || 0,
-  }));
+  const charts = Object.entries(weekly)
+    .slice(0, 4)
+    .map(([label, value]) => ({ label, value: Number(value) || 0 }));
 
   while (charts.length < 4) {
     charts.push({ label: "—", value: 0 });
   }
-
   return charts;
 });
 
@@ -175,43 +146,38 @@ const rankedPopularServices = computed(() =>
 const bookingPercentage = computed(() => {
   const total = revenueData.value.total_bookings;
   const possible = revenueData.value.total_possible_bookings;
-  return total && possible
-    ? `(${Math.round((total / possible) * 100)}%)`
-    : "";
+  return total && possible ? `(${Math.round((total / possible) * 100)}%)` : "";
 });
 
-const formatChf = (value) => {
-  const amount = typeof value === "number" ? value : Number(value) || 0;
-  return `${Math.round(amount)} CHF`;
-};
+const growthRate = computed(() => Number(revenueData.value.customer_growth_rate ?? 0));
+const growthLabel = computed(() => `${growthRate.value.toFixed(1)}%`);
+const growthClass = computed(() => {
+  if (growthRate.value > 0) return "stats__growth--up";
+  if (growthRate.value < 0) return "stats__growth--down";
+  return "";
+});
+
+const formatChf = (value) => `${Math.round(Number(value) || 0)} CHF`;
 
 const destroyChart = () => {
-  if (chartInstance) {
-    chartInstance.destroy();
-    chartInstance = null;
-  }
+  chartInstance?.destroy();
+  chartInstance = null;
 };
 
 const renderChart = () => {
-  if (!revenueChart.value) {
-    return;
-  }
-
+  if (!revenueChart.value) return;
   destroyChart();
-
-  const labels = weekCharts.value.map((week, index) =>
-    week.label === "—" ? `Woche ${index + 1}` : `ab ${week.label}`,
-  );
-  const data = weekCharts.value.map((week) => week.value);
 
   chartInstance = new Chart(revenueChart.value.getContext("2d"), {
     type: "bar",
     data: {
-      labels,
+      labels: weekCharts.value.map((week, index) =>
+        week.label === "—" ? `KW ${index + 1}` : `ab ${week.label}`,
+      ),
       datasets: [
         {
           label: "Umsatz (CHF)",
-          data,
+          data: weekCharts.value.map((week) => week.value),
           backgroundColor: "#8f6c3f",
           borderRadius: 4,
         },
@@ -223,26 +189,18 @@ const renderChart = () => {
       plugins: {
         legend: { display: false },
         tooltip: {
-          callbacks: {
-            label: (ctx) => `${Math.round(ctx.parsed.y)} CHF`,
-          },
+          callbacks: { label: (ctx) => `${Math.round(ctx.parsed.y)} CHF` },
         },
       },
       scales: {
         x: {
           grid: { display: false },
-          ticks: {
-            color: "#a3a3a3",
-            maxRotation: 0,
-            autoSkip: false,
-          },
+          // Auf 375px kollidieren gedrehte Labels — lieber kürzen als kippen.
+          ticks: { color: "#a3a3a3", maxRotation: 0, autoSkip: false, font: { size: 10 } },
         },
         y: {
           beginAtZero: true,
-          ticks: {
-            color: "#a3a3a3",
-            callback: (value) => `${value} CHF`,
-          },
+          ticks: { color: "#a3a3a3", font: { size: 10 }, callback: (value) => `${value}` },
         },
       },
     },
@@ -250,12 +208,29 @@ const renderChart = () => {
 };
 
 const fetchData = async () => {
-  const employeeId = selectedEmployeeId.value ? Number(selectedEmployeeId.value) : null;
-  revenueData.value = await api.getRevenueReport(selectedReport.value, {
-    employee_id: employeeId,
-  });
+  loading.value = true;
+  try {
+    revenueData.value = await api.getRevenueReport(selectedMonth.value, {
+      employee_id: selectedEmployeeId.value ? Number(selectedEmployeeId.value) : null,
+    });
+  } catch (error) {
+    toast.fromError(error, "Statistiken konnten nicht geladen werden.");
+    revenueData.value = {};
+  } finally {
+    loading.value = false;
+  }
   await nextTick();
   renderChart();
+};
+
+const onMonthChange = (month) => {
+  selectedMonth.value = month;
+  fetchData();
+};
+
+const onEmployeeChange = (value) => {
+  selectedEmployeeId.value = value;
+  fetchData();
 };
 
 onMounted(async () => {
@@ -269,6 +244,81 @@ onMounted(async () => {
 
 onBeforeUnmount(destroyChart);
 </script>
+
+<style scoped>
+.stats {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.stats__filters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.625rem;
+}
+
+.stats__chart {
+  position: relative;
+  height: 14rem;
+}
+
+.stats__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.875rem;
+}
+
+.stats__grid dt {
+  font-size: 0.6875rem;
+  letter-spacing: 0.06em;
+  color: #8f8f8f;
+}
+
+.stats__grid dd {
+  margin-top: 0.125rem;
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+}
+
+.stats__muted {
+  display: block;
+  font-size: 0.6875rem;
+  color: #8f8f8f;
+}
+
+.stats__growth {
+  margin-left: 0.25rem;
+  font-size: 0.6875rem;
+}
+
+.stats__growth--up {
+  color: #86efac;
+}
+
+.stats__growth--down {
+  color: #fca5a5;
+}
+
+.stats__rank {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 9999px;
+  font-size: 0.6875rem;
+  color: #d4d4d4;
+  background-color: #333;
+}
+
+@media (min-width: 640px) {
+  .stats__chart {
+    height: 16rem;
+  }
+}
+</style>
 
 <style>
 #usercentrics-root {

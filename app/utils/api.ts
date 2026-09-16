@@ -1,3 +1,10 @@
+import {
+  clearAuthStorage,
+  ensureFreshAccessToken,
+  getStoredAccessToken,
+  refreshAccessToken,
+} from "~/utils/authSession";
+
 /** Zentrale API-Basis — konfiguriert über `NUXT_PUBLIC_API_BASE` in `.env` */
 export const getApiBaseUrl = (): string => {
   const config = useRuntimeConfig();
@@ -18,6 +25,8 @@ export class ApiError extends Error {
 interface ApiRequestOptions extends Omit<RequestInit, "body"> {
   auth?: boolean;
   body?: unknown;
+  /** Skip 401→refresh→retry (used internally / for auth endpoints). */
+  skipAuthRefresh?: boolean;
 }
 
 const collectValidationMessages = (errors: unknown): string[] => {
@@ -83,6 +92,14 @@ const fallbackForStatus = (status: number): string => {
 
 export const isApiError = (error: unknown): error is ApiError => error instanceof ApiError;
 
+const redirectToLogin = () => {
+  if (typeof window === "undefined") return;
+  if (!window.location.pathname.startsWith("/admin")) return;
+  if (window.location.pathname.startsWith("/admin/auth")) return;
+  clearAuthStorage();
+  window.location.assign("/admin/auth/login");
+};
+
 export const apiRequest = async <T>(path: string, options: ApiRequestOptions = {}): Promise<T> => {
   const headers = new Headers(options.headers ?? {});
   headers.set("Accept", "application/json");
@@ -95,7 +112,10 @@ export const apiRequest = async <T>(path: string, options: ApiRequestOptions = {
   }
 
   if (options.auth && import.meta.client) {
-    const token = localStorage.getItem("access_token");
+    if (!options.skipAuthRefresh) {
+      await ensureFreshAccessToken();
+    }
+    const token = getStoredAccessToken();
     if (token) {
       headers.set("Authorization", `Bearer ${token}`);
     }
@@ -118,6 +138,20 @@ export const apiRequest = async <T>(path: string, options: ApiRequestOptions = {
       "Netzwerkfehler. Bitte Internetverbindung prüfen und erneut versuchen.",
       null,
     );
+  }
+
+  if (
+    response.status === 401 &&
+    options.auth &&
+    import.meta.client &&
+    !options.skipAuthRefresh
+  ) {
+    const refreshed = await refreshAccessToken();
+    if (refreshed) {
+      return apiRequest<T>(path, { ...options, skipAuthRefresh: true });
+    }
+    redirectToLogin();
+    throw new ApiError(401, fallbackForStatus(401), null);
   }
 
   const contentType = response.headers.get("content-type") ?? "";

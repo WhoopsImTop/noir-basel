@@ -1,4 +1,5 @@
 export const LOYAL_CUSTOMER_MIN_APPOINTMENTS = 5;
+export const NEW_CUSTOMER_MAX_APPOINTMENTS = 1;
 
 export function getCompletedAppointmentsCount(customer: {
   completed_appointments_count?: number;
@@ -17,13 +18,13 @@ export function isLoyalCustomer(customer: {
   return getCompletedAppointmentsCount(customer) >= LOYAL_CUSTOMER_MIN_APPOINTMENTS;
 }
 
-export function isNewCustomer(createdAt?: string | null): boolean {
-  if (!createdAt) {
+/** Neukunde = höchstens ein nicht-stornierter Termin (erster Besuch). */
+export function isNewCustomer(customer: {
+  completed_appointments_count?: number;
+  appointments_count?: number;
+} | null | undefined): boolean {
+  if (!customer) {
     return false;
   }
-  const created = new Date(createdAt);
-  const today = new Date();
-  const diffTime = Math.abs(today.getTime() - created.getTime());
-  const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-  return diffDays <= 7;
+  return getCompletedAppointmentsCount(customer) <= NEW_CUSTOMER_MAX_APPOINTMENTS;
 }

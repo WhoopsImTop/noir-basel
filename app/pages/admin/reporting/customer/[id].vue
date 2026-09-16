@@ -1,250 +1,303 @@
 <template>
-  <div class="admin-page px-4">
-    <div class="flex justify-between items-center">
-      <div class="flex items-center gap-2">
-        <h2 class="text-sm font-medium text-neutral-200">Kundendetails</h2>
+  <div class="admin-page">
+    <PageHeader
+      :title="customerData?.name || 'Kunde'"
+      :subtitle="customerData?.email"
+      back-to="/admin/reporting"
+    />
+
+    <AppSkeleton v-if="loading" :lines="5" variant="card" label="Kunde wird geladen" />
+
+    <ErrorState v-else-if="loadError" :message="loadError" :retrying="loading" @retry="fetchCustomer" />
+
+    <div v-else-if="customerData" class="cust">
+      <div v-if="badges.length > 0" class="cust__badges">
         <span
-          v-if="customerData && isLoyalCustomer(customerData)"
-          class="rounded px-1.5 py-0.5 text-[10px] uppercase tracking-wide bg-gold-600/30 text-gold-400"
-          >Stamm</span
+          v-for="badge in badges"
+          :key="badge.label"
+          class="cust__badge"
+          :class="badge.className"
         >
+          {{ badge.label }}
+        </span>
       </div>
-      <nuxt-link
-        to="/admin/reporting"
-        class="bg-gold-600 text-white px-4 py-2 rounded text-xs"
-        >Abbrechen</nuxt-link
-      >
-    </div>
-    <hr class="my-2 border-neutral-600" />
-    <div
-      class="my-4 flex flex-col bg-neutral-800 rounded p-4"
-      v-if="customerData"
-    >
-      <div class="flex items-center justify-between w-full">
-        <div class="flex flex-col w-full mb-4">
-          <label class="flex flex-col text-neutral-200 text-sm">
-            Name
-            <input
-              type="text"
-              v-model="customerData.name"
-              class="border bg-neutral-800 border-neutral-700 rounded p-2"
-              placeholder="Name"
-          /></label>
-          <label class="flex flex-col mt-4 text-neutral-200 text-sm">
-            Telefon
-            <input
-              type="text"
-              v-model="customerData.customer_details.phone"
-              class="border bg-neutral-800 border-neutral-700 rounded p-2 mt-2"
-            />
-          </label>
-          <label class="flex flex-col mt-4 text-neutral-200 text-sm">
-            Email
-            <input
-              type="text"
-              v-model="customerData.email"
-              class="border bg-neutral-800 border-neutral-700 rounded p-2 mt-2"
-              placeholder="Dauer in Minuten"
-            />
-          </label>
-        </div>
-      </div>
-      <p
-        class="text-neutral-200 text-sm"
-        v-if="customerData.customer_details.birthday"
-      >
-        Geburtstag: {{ customerData.customer_details.birthday }}
-      </p>
-      <p
-        class="text-neutral-200 text-sm"
-        v-if="customerData.customer_details.instagram"
-      >
-        Instagram:
-        <a
-          class="underline"
-          :href="
-            'https://instagram.com/' + customerData.customer_details.instagram
-          "
-          target="_blank"
-          >{{ customerData.customer_details.instagram }}</a
-        >
-      </p>
-      <label class="flex flex-col mt-4 text-neutral-200 text-sm">
-        Kommentar (intern)
-        <textarea
-          v-model="customerData.comment"
-          class="border bg-neutral-800 border-neutral-700 rounded p-2 mt-2"
-          placeholder="Kommentar"
-        ></textarea>
-      </label>
-      <button
-        class="bg-gold-600 text-white px-4 py-2 block w-full rounded mt-4 text-xs"
-        @click="updateCustomerDetails"
-      >
-        Aktualiseren
-      </button>
-    </div>
 
-    <div
-      class="my-4 flex flex-col bg-neutral-800 rounded p-4"
-      v-if="customerData"
-    >
-      <div class="flex items-center justify-between w-full">
-        <div class="flex flex-col w-full mb-4">
-          <div class="flex items-center justify-between mb-2">
-            <label class="flex flex-col text-neutral-200 text-sm">
-              Gebuchte Termine: {{ bookedAppointments.length }}
-            </label>
-            <label class="flex flex-col text-neutral-200 text-sm"
-              >Umsatz: {{ calculateIncome(customerData) }} CHF</label
-            >
-          </div>
-          <div class="flex flex-col">
-            <div
-              class="flex items-center justify-between py-2 border-b border-neutral-700"
-              v-for="appointment in bookedAppointments"
-              :key="appointment.id"
-            >
-              <div class="text-neutral-400 text-sm flex items-center">
-                <img
-                  src="/booked_out.svg"
-                  alt="calendar"
-                  class="w-4 h-4 mr-2 mb-1"
-                />{{ new Date(appointment.date).toLocaleDateString("DE-de") }}
-                {{ appointment.time }} |
-                {{ appointment.services[0].name }}
-              </div>
-              <div class="text-neutral-400 text-sm">
-                <img
-                  src="/dots.svg"
-                  key="dots"
-                  alt="dots"
-                  class="w-6 h-6"
-                  @click="goToDetails(appointment.id)"
-                />
-              </div>
+      <form @submit.prevent="updateCustomerDetails">
+        <AppSection title="Stammdaten">
+          <AppField v-model="customerData.name" label="Name" autocomplete="name" required :error="errors.name" />
+          <AppField v-model="customerData.email" label="E-Mail" type="email" autocomplete="email" />
+          <AppField :model-value="details.phone" label="Telefon" type="tel" readonly />
+          <AppField v-model="customerData.comment" label="Kommentar (intern)" textarea :rows="3" />
+
+          <dl v-if="details.birthday || details.instagram" class="cust__meta">
+            <div v-if="details.birthday">
+              <dt>Geburtstag</dt>
+              <dd>{{ details.birthday }}</dd>
             </div>
-          </div>
-          <div class="flex items-center justify-between mt-6 mb-2">
-            <label class="flex flex-col text-neutral-200 text-sm">
-              Stornierte Termine: {{ cancelledAppointments.length }}
-            </label>
-          </div>
-          <div class="flex flex-col">
-            <div
-              class="flex items-center justify-between py-2 border-b border-neutral-700"
-              v-for="appointment in cancelledAppointments"
-              :key="appointment.id"
-            >
-              <div class="text-neutral-400 text-sm flex items-center">
-                <img
-                  src="/booked_out.svg"
-                  alt="calendar"
-                  class="w-4 h-4 mr-2 mb-1"
-                />{{ new Date(appointment.date).toLocaleDateString("DE-de") }}
-                {{ appointment.time }}
-              </div>
-              <div class="text-neutral-400 text-sm">
-                {{ appointment.services[0].name }}
-              </div>
+            <div v-if="details.instagram">
+              <dt>Instagram</dt>
+              <dd>
+                <a
+                  class="cust__link"
+                  :href="`https://instagram.com/${details.instagram}`"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {{ details.instagram }}
+                </a>
+              </dd>
             </div>
+          </dl>
+
+          <AppButton variant="primary" type="submit" block :loading="saving">Speichern</AppButton>
+        </AppSection>
+      </form>
+
+      <AppSection title="Übersicht">
+        <div class="cust__stats">
+          <div>
+            <span class="cust__stat-value">{{ bookedAppointments.length }}</span>
+            <span class="cust__stat-label">Termine</span>
+          </div>
+          <div>
+            <span class="cust__stat-value">{{ cancelledAppointments.length }}</span>
+            <span class="cust__stat-label">Storniert</span>
+          </div>
+          <div>
+            <span class="cust__stat-value">{{ income }}</span>
+            <span class="cust__stat-label">CHF Umsatz</span>
           </div>
         </div>
-      </div>
-    </div>
+      </AppSection>
 
-    <div
-      class="my-4 flex flex-col bg-neutral-800 rounded p-4"
-      v-if="customerData"
-    >
-      <p class="text-neutral-200 text-sm">Blockieren</p>
-      <button
-        @click="handleBlockCustomer(customerData)"
-        class="bg-red-900 text-white px-4 py-2 block w-full rounded mt-4 text-xs"
-      >
-        {{ customerData.isBlocked ? "Blockierung aufheben" : "Blockieren" }}
-      </button>
+      <AppSection title="Gebuchte Termine" flush>
+        <EmptyState v-if="bookedAppointments.length === 0" title="Noch keine Termine" />
+
+        <template v-else>
+          <ListRow
+            v-for="appointment in bookedAppointments"
+            :key="appointment.id"
+            :title="appointmentTitle(appointment)"
+            :subtitle="(appointment.services || []).map((service) => service.name).join(', ')"
+            :to="`/admin/bookees/${appointment.id}`"
+          />
+        </template>
+      </AppSection>
+
+      <AppSection v-if="cancelledAppointments.length > 0" title="Stornierte Termine" flush>
+        <ListRow
+          v-for="appointment in cancelledAppointments"
+          :key="appointment.id"
+          :title="appointmentTitle(appointment)"
+          :subtitle="(appointment.services || []).map((service) => service.name).join(', ')"
+          :to="`/admin/bookees/${appointment.id}`"
+        />
+      </AppSection>
+
+      <AppButton variant="danger" block :loading="blocking" @click="handleBlockCustomer">
+        {{ customerData.isBlocked ? "Blockierung aufheben" : "Kunde blockieren" }}
+      </AppButton>
     </div>
   </div>
 </template>
 
 <script setup>
-import { isLoyalCustomer } from "~/utils/customer";
+import { isLoyalCustomer, isNewCustomer } from "~/utils/customer";
 
 const route = useRoute();
-const router = useRouter();
 const api = useBookingApi();
+const toast = useToast();
+const { confirm } = useConfirm();
 
 const customerData = ref(null);
+const loading = ref(true);
+const loadError = ref("");
+const saving = ref(false);
+const blocking = ref(false);
+const errors = ref({});
+
+const details = computed(() => customerData.value?.customer_details ?? {});
+
+const badges = computed(() => {
+  if (!customerData.value) return [];
+  const list = [];
+  if (isNewCustomer(customerData.value)) list.push({ label: "Neukunde", className: "" });
+  if (isLoyalCustomer(customerData.value)) {
+    list.push({ label: "Stammkunde", className: "cust__badge--loyal" });
+  }
+  if (customerData.value.isBlocked) {
+    list.push({ label: "Blockiert", className: "cust__badge--blocked" });
+  }
+  return list;
+});
+
+const bookedAppointments = computed(() =>
+  (customerData.value?.appointments ?? []).filter((appointment) => !appointment.cancelled),
+);
+
+const cancelledAppointments = computed(() =>
+  (customerData.value?.appointments ?? []).filter((appointment) => appointment.cancelled),
+);
+
+const income = computed(() =>
+  bookedAppointments.value.reduce(
+    (total, appointment) =>
+      total + (appointment.services || []).reduce((sum, service) => sum + (service.price || 0), 0),
+    0,
+  ),
+);
+
+const appointmentTitle = (appointment) =>
+  `${new Date(`${appointment.date}T12:00:00`).toLocaleDateString("de-DE")} · ${appointment.time}`;
 
 const fetchCustomer = async () => {
-  customerData.value = await api.getCustomer(route.params.id);
+  loading.value = true;
+  loadError.value = "";
+  try {
+    const data = await api.getCustomer(route.params.id);
+    data.customer_details = data.customer_details ?? {};
+    customerData.value = data;
+  } catch (error) {
+    loadError.value = error instanceof Error ? error.message : "Kunde konnte nicht geladen werden.";
+  } finally {
+    loading.value = false;
+  }
 };
-fetchCustomer();
 
 const updateCustomerDetails = async () => {
+  if (!customerData.value.name?.trim()) {
+    errors.value = { name: "Name fehlt." };
+    return;
+  }
+  errors.value = {};
+
+  saving.value = true;
   try {
-    customerData.value = await api.updateCustomer(route.params.id, {
+    const updated = await api.updateCustomer(route.params.id, {
       name: customerData.value.name,
       email: customerData.value.email,
       comment: customerData.value.comment,
     });
-    alert("Kunde wurde erfolgreich aktualisiert");
-  } catch {
-    alert("Fehler beim Aktualiseren des Kundens");
+    updated.customer_details = updated.customer_details ?? {};
+    customerData.value = updated;
+    toast.success("Kunde wurde gespeichert.");
+  } catch (error) {
+    toast.fromError(error, "Kunde konnte nicht aktualisiert werden.");
+  } finally {
+    saving.value = false;
   }
 };
 
-const calculateIncome = (customer) => {
-  let income = 0;
-  customer.appointments.forEach((appointment) => {
-    if (appointment.cancelled) return;
-    appointment.services.forEach((service) => {
-      income += service.price;
-    });
+const handleBlockCustomer = async () => {
+  const blocked = customerData.value.isBlocked;
+  const ok = await confirm({
+    title: blocked ? "Blockierung aufheben?" : "Kunde blockieren?",
+    body: blocked
+      ? "Der Kunde kann danach wieder online buchen."
+      : "Der Kunde kann danach nicht mehr online buchen.",
+    confirmLabel: blocked ? "Aufheben" : "Blockieren",
+    danger: !blocked,
   });
-  return income;
-};
+  if (!ok) return;
 
-const handleBlockCustomer = async (customer) => {
-  if (
-    !window.confirm(
-      "Möchten Sie den Kunden wirklich blockieren oder die Blockierung aufheben?",
-    )
-  ) {
-    return;
-  }
-
+  blocking.value = true;
   try {
-    customerData.value = customer.isBlocked
-      ? await api.unblockCustomer(customer.id)
-      : await api.blockCustomer(customer.id);
-    alert(customer.isBlocked ? "Kunde wurde erfolgreich entsperrt" : "Kunde wurde erfolgreich blockiert");
-  } catch {
-    alert("Aktion fehlgeschlagen");
+    const updated = blocked
+      ? await api.unblockCustomer(customerData.value.id)
+      : await api.blockCustomer(customerData.value.id);
+    updated.customer_details = updated.customer_details ?? {};
+    customerData.value = updated;
+    toast.success(blocked ? "Blockierung aufgehoben." : "Kunde wurde blockiert.");
+  } catch (error) {
+    toast.fromError(error, "Aktion fehlgeschlagen.");
+  } finally {
+    blocking.value = false;
   }
 };
 
-const bookedAppointments = computed(() => {
-  if (customerData.value) {
-    return customerData.value.appointments.filter(
-      (appointment) => !appointment.cancelled
-    );
-  }
-});
-
-const cancelledAppointments = computed(() => {
-  if (customerData.value) {
-    return customerData.value.appointments.filter(
-      (appointment) => appointment.cancelled
-    );
-  }
-});
-
-const goToDetails = (appointmentId) => {
-  if (!confirm("Möchtest du in die Detailansicht gehen ?")) return;
-  router.push("/admin/bookees/" + appointmentId);
-};
+onMounted(fetchCustomer);
 </script>
 
-<style></style>
+<style scoped>
+.cust {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.cust__badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+
+.cust__badge {
+  padding: 0.1875rem 0.5rem;
+  border-radius: 0.25rem;
+  font-size: 0.625rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #d4d4d4;
+  background-color: #333;
+}
+
+.cust__badge--loyal {
+  color: var(--admin-gold-bright, #d4a574);
+  background-color: var(--admin-gold-soft, rgba(143, 108, 63, 0.16));
+}
+
+.cust__badge--blocked {
+  color: #fecaca;
+  background-color: var(--admin-danger-soft, rgba(185, 28, 28, 0.14));
+}
+
+.cust__meta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.cust__meta dt {
+  font-size: 0.6875rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #8f8f8f;
+}
+
+.cust__meta dd {
+  font-size: 0.875rem;
+  color: #e5e5e5;
+}
+
+.cust__link {
+  color: var(--admin-gold-bright, #d4a574);
+  text-decoration: underline;
+}
+
+.cust__stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+  text-align: center;
+}
+
+.cust__stat-value {
+  display: block;
+  font-size: 1.25rem;
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+}
+
+.cust__stat-label {
+  display: block;
+  margin-top: 0.125rem;
+  font-size: 0.6875rem;
+  color: #8f8f8f;
+}
+</style>
+
+<style>
+#usercentrics-root {
+  display: none;
+}
+</style>

@@ -1,18 +1,17 @@
+import {
+  clearAuthStorage,
+  persistAuthSession,
+  ROLE_KEY,
+  TOKEN_KEY,
+  USER_KEY,
+  type AuthSessionUser,
+  type AuthTokenPayload,
+  ensureFreshAccessToken,
+  getStoredAccessToken,
+} from "~/utils/authSession";
+
 export type StaffRole = "admin" | "employee" | "customer" | string;
-
-const TOKEN_KEY = "access_token";
-const ROLE_KEY = "user_role";
-const USER_KEY = "auth_user";
-
-type AuthUser = {
-  id: number;
-  name: string;
-  email: string;
-  role?: string;
-  display_name?: string | null;
-  can_edit_appointments?: boolean;
-  can_cancel_appointments?: boolean;
-};
+type AuthUser = AuthSessionUser;
 
 const readRole = (): StaffRole | null => {
   if (typeof window === "undefined") return null;
@@ -34,8 +33,7 @@ export const useAuth = () => {
   const role = useState<StaffRole | null>("auth-role", () => readRole());
   const user = useState<AuthUser | null>("auth-user", () => readUser());
 
-  const getToken = () =>
-    typeof window !== "undefined" ? localStorage.getItem(TOKEN_KEY) : null;
+  const getToken = () => getStoredAccessToken();
 
   /** Re-read role/user from localStorage after SSR/prerender hydrated null. */
   const hydrateFromStorage = () => {
@@ -58,36 +56,42 @@ export const useAuth = () => {
     hydrateFromStorage();
   }
 
-  const setSession = (payload: {
-    access_token: string;
-    role?: string;
-    user?: AuthUser;
-  }) => {
+  const setSession = (payload: AuthTokenPayload) => {
     if (typeof window === "undefined") return;
-    localStorage.setItem(TOKEN_KEY, payload.access_token);
+    persistAuthSession(payload);
     const nextRole = payload.role || payload.user?.role || null;
     if (nextRole) {
-      localStorage.setItem(ROLE_KEY, nextRole);
       role.value = nextRole;
     }
     if (payload.user) {
-      localStorage.setItem(USER_KEY, JSON.stringify(payload.user));
       user.value = payload.user;
       if (!nextRole && payload.user.role) {
         role.value = payload.user.role;
-        localStorage.setItem(ROLE_KEY, payload.user.role);
       }
+    } else {
+      hydrateFromStorage();
     }
   };
 
   const clearSession = () => {
-    if (typeof window !== "undefined") {
-      localStorage.removeItem(TOKEN_KEY);
-      localStorage.removeItem(ROLE_KEY);
-      localStorage.removeItem(USER_KEY);
-    }
+    clearAuthStorage();
     role.value = null;
     user.value = null;
+  };
+
+  const ensureSession = async (): Promise<boolean> => {
+    hydrateFromStorage();
+    if (!getToken()) {
+      clearSession();
+      return false;
+    }
+    const ok = await ensureFreshAccessToken();
+    if (!ok || !getToken()) {
+      clearSession();
+      return false;
+    }
+    hydrateFromStorage();
+    return true;
   };
 
   const isAdmin = computed(() => role.value === "admin");
@@ -108,11 +112,14 @@ export const useAuth = () => {
     user,
     setSession,
     clearSession,
+    ensureSession,
     hydrateFromStorage,
     isAdmin,
     isEmployee,
     isStaff,
     canEditAppointments,
     canCancelAppointments,
+    // keep key export for rare direct use
+    TOKEN_KEY,
   };
 };

@@ -1,216 +1,210 @@
 <template>
-  <div class="px-4">
-    <div class="admin-page px-4">
-      <div v-if="!loadingData" class="w-full">
-        <div class="flex items-center justify-between">
-          <h2 class="text-lg font-medium text-neutral-200">
-            Termin zum {{ appointment.services[0].name }}
-          </h2>
-          <button
-            @click="router.push('/admin/bookees/' + appointment.id)"
-            class="bg-neutral-700 p-1.5 rounded-full"
-          >
-            <img src="/arrow-left.svg" alt="prev" />
-          </button>
+  <div class="admin-page">
+    <PageHeader title="Buchung bearbeiten" :subtitle="subtitle" :back-to="`/admin/bookees/${route.params.id}`" />
+
+    <AppSkeleton v-if="loading" :lines="5" variant="card" label="Buchung wird geladen" />
+
+    <ErrorState v-else-if="loadError" :message="loadError" :retrying="loading" @retry="fetchAppointment" />
+
+    <form v-else-if="appointment" class="edit" @submit.prevent="save">
+      <AppSection title="Termin">
+        <div class="edit__grid">
+          <AppField v-model="appointment.date" label="Datum" type="date" required :error="errors.date" />
+          <AppField v-model="appointment.time" label="Uhrzeit" type="time" required :error="errors.time" />
         </div>
-        <hr class="my-2 border-neutral-600" />
-        <div class="my-4 flex flex-col bg-neutral-800 rounded p-4">
-          <div class="flex items-center justify-between w-full">
-            <div class="flex flex-col w-full mb-4">
-              <div class="mb-4">
-                <span class="font-bold text-neutral-200">Name:</span>
-                <br />
-                <input
-                  type="text"
-                  class="bg-neutral-700 text-neutral-200 p-2 rounded w-full"
-                  v-model="appointment.customer.name"
-                />
-              </div>
 
-              <div class="mb-4">
-                <span class="font-bold text-neutral-200">Datum:</span>
-                <br />
-                <div class="grid grid-cols-2 gap-4 w-full">
-                  <input
-                    type="date"
-                    class="bg-neutral-700 text-neutral-200 p-2 rounded mr-2 w-full"
-                    v-model="appointment.date"
-                  />
-                  <input
-                    type="time"
-                    class="bg-neutral-700 text-neutral-200 p-2 rounded w-full"
-                    v-model="appointment.time"
-                  />
-                </div>
-              </div>
+        <AppSelect
+          v-if="isAdmin && staffEmployees.length > 0"
+          v-model="appointment.employee_id"
+          label="Mitarbeiter"
+          numeric
+          :options="staffEmployees.map((employee) => ({
+            value: employee.id,
+            label: employee.staff_name || employee.display_name || employee.name,
+          }))"
+        />
 
-              <div class="mb-4">
-                <span class="font-bold text-neutral-200">Email:</span>
-                <br />
-                <input
-                  type="email"
-                  class="bg-neutral-700 text-neutral-200 p-2 rounded w-full"
-                  v-model="appointment.customer.email"
-                />
-              </div>
+        <MultiSelectSheet
+          v-model="bookedServices"
+          label="Leistungen"
+          placeholder="Leistungen wählen"
+          :options="serviceOptions"
+          :error="errors.services"
+        />
 
-              <div class="mb-4">
-                <span class="font-bold text-neutral-200">Telefon:</span>
-                <br />
-                <input
-                  type="tel"
-                  class="bg-neutral-700 text-neutral-200 p-2 rounded w-full"
-                  v-model="appointment.customer.customer_details.phone"
-                />
-              </div>
+        <AppField
+          v-model="appointment.edited_duration"
+          label="Eigene Dauer"
+          type="number"
+          inputmode="numeric"
+          min="0"
+          step="5"
+          placeholder="Dauer in Minuten"
+          hint="Leer lassen, um die Dauer der Leistungen zu übernehmen."
+        />
+      </AppSection>
 
-              <div class="mb-4">
-                <span class="font-bold text-neutral-200">Notiz:</span>
-                <br />
-                <textarea
-                  class="bg-neutral-700 text-neutral-200 p-2 rounded w-full"
-                  v-model="appointment.customer.customer_details.notes"
-                ></textarea>
-              </div>
+      <AppSection title="Kunde">
+        <AppField v-model="appointment.customer.name" label="Name" autocomplete="name" required :error="errors.name" />
+        <AppField v-model="appointment.customer.email" label="E-Mail" type="email" autocomplete="email" />
+        <AppField v-model="details.phone" label="Telefon" type="tel" autocomplete="tel" />
+        <AppField v-model="details.notes" label="Notiz" textarea :rows="3" />
+        <AppField v-model="details.instagram" label="Instagram" />
+        <AppField v-model="details.birthday" label="Geburtstag" />
+      </AppSection>
 
-              <div class="mb-4" v-if="appointment.instagram">
-                <span class="font-bold text-neutral-200">Instagram:</span>
-                <br />
-                <input
-                  type="text"
-                  class="bg-neutral-700 text-neutral-200 p-2 rounded w-full"
-                  v-model="appointment.customer.customer_details.instagram"
-                />
-              </div>
-
-              <div class="mb-4" v-if="appointment.birthday">
-                <span class="font-bold text-neutral-200">Geburtstag:</span>
-                <br />
-                <input
-                  type="date"
-                  class="bg-neutral-700 text-neutral-200 p-2 rounded w-full"
-                  v-model="appointment.customer.customer_details.birthday"
-                />
-              </div>
-
-              <div class="mb-4">
-                <span class="font-bold text-neutral-200"
-                  >Gebuchte Leistung:</span
-                >
-                <br />
-                <select
-                  class="bg-neutral-700 text-neutral-200 p-2 rounded w-full"
-                  v-model="bookedServices"
-                  multiple
-                >
-                  <option
-                    v-for="service in services"
-                    :key="service.id"
-                    :value="service.id"
-                  >
-                    {{ service.name }} | {{ service.step }} Minuten
-                  </option>
-                </select>
-              </div>
-
-              <div class="mb-4">
-                <span class="font-bold text-neutral-200"
-                  >Eigene Dauer der Leistung festlegen:</span
-                >
-                <br />
-                <input
-                  type="number"
-                  class="mt-2 bg-neutral-700 text-neutral-200 p-2 rounded w-full"
-                  placeholder="Dauer in Minuten"
-                  v-model="appointment.edited_duration"
-                />
-              </div>
-              <button
-                class="bg-gold-600 text-white px-4 py-2 block rounded mt-4 text-xs"
-                @click="editAppointment(appointment.id)"
-              >
-                Buchung bearbeiten
-              </button>
-            </div>
-          </div>
-        </div>
+      <div class="edit__actions">
+        <AppButton variant="secondary" :to="`/admin/bookees/${route.params.id}`">Abbrechen</AppButton>
+        <AppButton variant="primary" type="submit" :loading="saving">Speichern</AppButton>
       </div>
-      <div
-        v-if="loadingData"
-        class="text-center py-4 mt-4 flex items-center flex-col justify-center"
-      >
-        <img src="/loading.svg" alt="loading" class="animate-spin h-8 w-8" />
-        <p class="text-neutral-400 mt-4">Lade Buchung...</p>
-      </div>
-    </div>
+    </form>
   </div>
 </template>
 
 <script setup>
-import { isApiError } from "~/utils/api";
-
 const route = useRoute();
 const router = useRouter();
 const api = useBookingApi();
+const toast = useToast();
 const { isAdmin, canEditAppointments, getUser } = useAuth();
 
-const loadingData = ref(true);
-const appointment = ref({});
+const loading = ref(true);
+const loadError = ref("");
+const saving = ref(false);
+const errors = ref({});
+const appointment = ref(null);
 const bookedServices = ref([]);
-const showEditDuration = ref(false);
+const staffEmployees = ref([]);
+const services = ref([]);
+
+const details = computed(() => appointment.value?.customer?.customer_details ?? {});
+
+const subtitle = computed(() => appointment.value?.customer?.name || undefined);
+
+const serviceOptions = computed(() =>
+  services.value.map((service) => ({
+    value: service.id,
+    label: service.name,
+    hint: service.step ? `${service.step} Min` : undefined,
+  })),
+);
+
+const fetchStaff = async () => {
+  if (!isAdmin.value) return;
+  try {
+    const employees = await api.getEmployees();
+    staffEmployees.value = Array.isArray(employees) ? employees : [];
+  } catch {
+    staffEmployees.value = [];
+  }
+};
+
+const fetchServices = async () => {
+  try {
+    services.value = await api.getServices(true);
+  } catch {
+    services.value = [];
+  }
+};
 
 const fetchAppointment = async () => {
-  appointment.value = await api.getAppointment(route.params.id);
+  loading.value = true;
+  loadError.value = "";
+  try {
+    const data = await api.getAppointment(route.params.id);
 
-  const me = getUser();
-  const isOwn =
-    me && appointment.value?.employee_id != null
-      ? Number(appointment.value.employee_id) === Number(me.id)
-      : false;
-  if (!isAdmin.value && !(canEditAppointments.value && isOwn)) {
-    await router.replace("/admin/bookees/" + route.params.id);
+    const me = getUser();
+    const isOwn =
+      me && data?.employee_id != null ? Number(data.employee_id) === Number(me.id) : false;
+    if (!isAdmin.value && !(canEditAppointments.value && isOwn)) {
+      await router.replace(`/admin/bookees/${route.params.id}`);
+      return;
+    }
+
+    // Die API liefert customer_details je nach Kunde auch mal als null.
+    data.customer = data.customer ?? {};
+    data.customer.customer_details = data.customer.customer_details ?? {};
+
+    appointment.value = data;
+    bookedServices.value = (data.services || []).map((service) => service.id);
+  } catch (error) {
+    loadError.value = error instanceof Error ? error.message : "Buchung konnte nicht geladen werden.";
+  } finally {
+    loading.value = false;
+  }
+};
+
+const validate = () => {
+  const next = {};
+  if (!appointment.value.date) next.date = "Datum fehlt.";
+  if (!appointment.value.time) next.time = "Uhrzeit fehlt.";
+  if (bookedServices.value.length === 0) next.services = "Mindestens eine Leistung wählen.";
+  if (!appointment.value.customer?.name?.trim()) next.name = "Name fehlt.";
+  errors.value = next;
+  return Object.keys(next).length === 0;
+};
+
+const save = async () => {
+  if (!validate()) {
+    toast.error("Bitte die markierten Felder prüfen.", "Angaben fehlen");
     return;
   }
 
-  bookedServices.value = appointment.value.services.map((service) => service.id);
-  loadingData.value = false;
-};
-fetchAppointment();
-
-const services = ref([]);
-const fetchServices = async () => {
-  services.value = await api.getServices(true);
-};
-fetchServices();
-
-const editAppointment = async (id) => {
-  const requestBody = {
-    service_ids: bookedServices.value,
-    date: appointment.value.date,
-    time: appointment.value.time,
-    edited_duration: appointment.value.edited_duration,
-    name: appointment.value.customer.name,
-    email: appointment.value.customer.email,
-    phone: appointment.value.customer.customer_details.phone,
-    notes: appointment.value.customer.customer_details.notes,
-    instagram: appointment.value.customer.customer_details.instagram,
-    birthday: appointment.value.customer.customer_details.birthday,
-    user_id: appointment.value.user_id,
-  };
-
+  saving.value = true;
   try {
-    await api.updateAppointment(id, requestBody);
-    window.alert("Buchung wurde geändert");
-    showEditDuration.value = false;
-    fetchAppointment();
+    await api.updateAppointment(appointment.value.id, {
+      service_ids: bookedServices.value,
+      date: appointment.value.date,
+      time: appointment.value.time,
+      edited_duration: appointment.value.edited_duration,
+      name: appointment.value.customer.name,
+      email: appointment.value.customer.email,
+      phone: details.value.phone,
+      notes: details.value.notes,
+      instagram: details.value.instagram,
+      birthday: details.value.birthday,
+      user_id: appointment.value.user_id,
+      employee_id: appointment.value.employee_id,
+    });
+    toast.success("Buchung wurde geändert.");
+    await router.push(`/admin/bookees/${appointment.value.id}`);
   } catch (error) {
-    const message = isApiError(error) ? error.message : "Änderung fehlgeschlagen";
-    window.alert(message);
+    toast.fromError(error, "Änderung fehlgeschlagen.");
+  } finally {
+    saving.value = false;
   }
 };
+
+onMounted(async () => {
+  await Promise.all([fetchAppointment(), fetchServices(), fetchStaff()]);
+});
 </script>
+
+<style scoped>
+.edit {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.edit__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.625rem;
+}
+
+.edit__actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.edit__actions > * {
+  flex: 1 1 0;
+}
+</style>
 
 <style>
 #usercentrics-root {
   display: none;
-}</style>
+}
+</style>

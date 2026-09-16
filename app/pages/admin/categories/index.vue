@@ -1,58 +1,53 @@
 <template>
-  <div class="admin-page px-4">
-    <div class="flex justify-between items-center">
-      <h2 class="text-sm font-medium text-neutral-200">Kategorien</h2>
-      <div class="flex gap-2">
-        <nuxt-link
-          to="/admin/services"
-          class="bg-neutral-700 text-white px-4 py-2 rounded text-xs"
-          >Leistungen</nuxt-link
-        >
-        <nuxt-link
-          to="/admin/categories/new"
-          class="bg-gold-600 text-white px-4 py-2 rounded text-xs"
-          >Neue Kategorie</nuxt-link
-        >
-      </div>
-    </div>
-    <hr class="my-2 border-neutral-600" />
+  <div class="admin-page">
+    <PageHeader title="Kategorien" subtitle="Gruppierung der Leistungen">
+      <template #trailing>
+        <AppIconButton label="Neue Kategorie" to="/admin/categories/new">
+          <AppIcon name="plus" :stroke-width="2" />
+        </AppIconButton>
+      </template>
+      <template #actions>
+        <AppButton variant="secondary" to="/admin/services">Leistungen</AppButton>
+      </template>
+    </PageHeader>
 
-    <div v-if="pending" class="my-8 text-center text-sm text-neutral-400">
-      Kategorien werden geladen…
-    </div>
+    <AppSkeleton v-if="pending" :lines="4" variant="card" label="Kategorien werden geladen" />
 
-    <div v-else-if="categories.length > 0" class="my-4 flex flex-col">
-      <div
+    <EmptyState v-else-if="categories.length === 0" title="Noch keine Kategorien angelegt">
+      <AppButton variant="primary" to="/admin/categories/new">Kategorie anlegen</AppButton>
+    </EmptyState>
+
+    <div v-else class="categories">
+      <ListRow
         v-for="category in categories"
         :key="category.id"
-        class="flex items-center justify-between w-full bg-neutral-800 rounded p-4 mb-2"
+        :title="category.name"
+        :subtitle="`Reihenfolge: ${category.sort_order}`"
       >
-        <div>
-          <div class="font-bold text-sm text-neutral-200">{{ category.name }}</div>
-          <div class="text-neutral-400 text-xs">Reihenfolge: {{ category.sort_order }}</div>
-        </div>
-        <div class="flex items-center gap-2">
-          <nuxt-link
-            :to="`/admin/categories/${category.id}/edit`"
-            class="px-2 rounded"
+        <template #trailing>
+          <AppIconButton label="Bearbeiten" :to="`/admin/categories/${category.id}/edit`">
+            <AppIcon name="edit" />
+          </AppIconButton>
+          <AppIconButton
+            label="Löschen"
+            danger
+            :disabled="busyId === category.id"
+            @click="removeCategory(category.id)"
           >
-            <img src="/edit.svg" alt="Bearbeiten" />
-          </nuxt-link>
-          <button class="px-2 rounded" @click="removeCategory(category.id)">
-            <img src="/delete.svg" alt="Löschen" />
-          </button>
-        </div>
-      </div>
+            <AppIcon name="trash" />
+          </AppIconButton>
+        </template>
+      </ListRow>
     </div>
-
-    <p v-else class="my-8 text-center text-sm text-neutral-400">
-      Noch keine Kategorien angelegt.
-    </p>
   </div>
 </template>
 
 <script setup>
 const api = useBookingApi();
+const toast = useToast();
+const { confirm } = useConfirm();
+
+const busyId = ref(null);
 
 const { data, pending, refresh } = await useAsyncData("service-categories", () =>
   api.getServiceCategories(),
@@ -61,17 +56,34 @@ const { data, pending, refresh } = await useAsyncData("service-categories", () =
 const categories = computed(() => data.value ?? []);
 
 const removeCategory = async (id) => {
-  if (!confirm("Kategorie wirklich löschen?")) {
-    return;
-  }
+  const ok = await confirm({
+    title: "Kategorie löschen?",
+    body: "Leistungen der Kategorie bleiben bestehen, verlieren aber ihre Zuordnung.",
+    confirmLabel: "Löschen",
+    danger: true,
+  });
+  if (!ok) return;
+
+  busyId.value = id;
   try {
     await api.deleteServiceCategory(id);
+    toast.success("Kategorie wurde gelöscht.");
     await refresh();
-  } catch {
-    alert("Kategorie konnte nicht gelöscht werden");
+  } catch (error) {
+    toast.fromError(error, "Kategorie konnte nicht gelöscht werden.");
+  } finally {
+    busyId.value = null;
   }
 };
 </script>
+
+<style scoped>
+.categories {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+</style>
 
 <style>
 #usercentrics-root {

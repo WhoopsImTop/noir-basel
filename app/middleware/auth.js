@@ -1,7 +1,7 @@
 export default defineNuxtRouteMiddleware(async (to) => {
-  if (!process.client) return;
+  if (!import.meta.client) return;
 
-  const { hydrateFromStorage, clearSession } = useAuth();
+  const { hydrateFromStorage, clearSession, ensureSession } = useAuth();
   hydrateFromStorage();
 
   if (to.path.startsWith("/admin/auth")) {
@@ -12,8 +12,8 @@ export default defineNuxtRouteMiddleware(async (to) => {
     return;
   }
 
-  const token = localStorage.getItem("access_token");
-  if (!token) {
+  const ok = await ensureSession();
+  if (!ok) {
     clearSession();
     return navigateTo("/admin/auth/login");
   }

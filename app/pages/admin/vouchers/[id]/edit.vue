@@ -1,15 +1,12 @@
 <template>
-  <div class="admin-page px-4">
-    <div class="flex justify-between items-center">
-      <h2 class="text-sm font-medium text-neutral-200">Gutschein bearbeiten</h2>
-      <nuxt-link to="/admin/vouchers" class="bg-gold-600 text-white px-4 py-2 rounded text-xs"
-        >Abbrechen</nuxt-link
-      >
-    </div>
-    <hr class="my-2 border-neutral-600" />
-    <div v-if="pending" class="my-8 text-center text-sm text-neutral-400">Wird geladen…</div>
+  <div class="admin-page">
+    <PageHeader title="Gutschein bearbeiten" :subtitle="voucher?.code" back-to="/admin/vouchers" />
+
+    <AppSkeleton v-if="pending" :lines="4" variant="card" label="Gutschein wird geladen" />
+
     <AdminVoucherForm v-else-if="voucher" :initial="voucher" @saved="router.push('/admin/vouchers')" />
-    <p v-else class="my-8 text-center text-sm text-red-400">Gutschein nicht gefunden.</p>
+
+    <ErrorState v-else title="Gutschein nicht gefunden" :retryable="false" />
   </div>
 </template>
 

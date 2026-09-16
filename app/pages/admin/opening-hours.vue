@@ -1,272 +1,200 @@
 <template>
-  <div class="admin-page px-4 pb-10">
-    <Teleport to="body">
-      <div
-        v-if="showConflictDialog"
-        class="fixed inset-2 z-[100] overflow-auto rounded-md bg-neutral-800 p-4"
-      >
-        <div class="mb-2 flex items-center justify-between border-b border-neutral-700 pb-2">
-          <h2 class="text-sm font-medium text-neutral-200">Terminkonflikte mit deinem Urlaub</h2>
-          <button type="button" class="p-1" @click="conflictingAppointments = null">
-            <img src="/close.svg" alt="Schliessen" class="w-4" />
-          </button>
-        </div>
-        <div class="mb-2 grid gap-2">
-          <label
-            v-for="appointment in conflictingAppointments"
-            :key="appointment.id"
-            class="flex items-center gap-3 rounded-md bg-neutral-700 p-2"
-            :for="'select-' + appointment.id"
-          >
-            <input
-              :id="'select-' + appointment.id"
-              v-model="appointment.selected"
-              type="checkbox"
-              class="h-4 w-4 accent-gold-500"
-            />
-            <div class="flex flex-col">
-              <span class="text-sm text-neutral-200">
-                {{ formatDay(appointment.date) }} um {{ appointment.time }} Uhr
+  <div class="admin-page">
+    <PageHeader
+      :title="isAdmin ? 'Zeiten & Urlaub' : 'Mein Urlaub'"
+      :subtitle="isAdmin ? 'Öffnungszeiten pflegen und Anträge freigeben' : 'Von- und Bis-Tag antippen, dann Antrag senden'"
+    />
+
+    <div class="oh">
+      <AppSection v-if="isAdmin" title="Öffnungszeiten">
+        <AppSkeleton v-if="loadingHours" :lines="3" variant="card" label="Öffnungszeiten werden geladen" />
+
+        <template v-else>
+          <div v-for="hour in openingHours" :key="hour.id" class="oh__day">
+            <button
+              type="button"
+              class="oh__day-head"
+              :aria-expanded="expandedDay === hour.id"
+              @click="expandedDay = expandedDay === hour.id ? null : hour.id"
+            >
+              <span class="oh__day-name">{{ hour.day }}</span>
+              <span class="oh__day-summary" :class="{ 'oh__day-summary--closed': hour.off_day }">
+                {{ hour.off_day ? "Geschlossen" : `${hour.from || "—"} – ${hour.to || "—"}` }}
               </span>
-              <span class="text-xs text-neutral-200">{{ appointment.customer?.name }}</span>
-            </div>
-          </label>
-        </div>
-        <button
-          type="button"
-          class="w-full rounded-md bg-red-800 px-2 py-2 text-xs text-neutral-200"
-          @click="cancelSelectedAppointments"
-        >
-          Ausgewählte Termine Stornieren
-          {{ cancelledAppointments ? `(${cancelledAppointments} Storniert)` : "" }}
-        </button>
-      </div>
-    </Teleport>
+              <span class="oh__day-chevron" :class="{ 'oh__day-chevron--open': expandedDay === hour.id }">
+                <AppIcon name="chevron-right" />
+              </span>
+            </button>
 
-    <template v-if="isAdmin">
-      <h2 class="text-sm font-medium text-neutral-200">Öffnungszeiten</h2>
-      <hr class="my-2 border-neutral-600" />
-      <div v-if="openingHours.length > 0" class="my-4 flex flex-col rounded bg-neutral-800 p-4">
-        <div
-          v-for="openingHour in openingHours"
-          :key="openingHour.id"
-          class="mb-4 flex w-full items-center justify-between"
-        >
-          <div class="flex w-full flex-col">
-            <div class="text-sm text-neutral-200">{{ openingHour.day }}</div>
-            <div class="grid grid-cols-2 gap-4 text-sm text-neutral-400">
-              <input
-                v-model="openingHour.from"
-                type="time"
-                class="rounded border border-neutral-700 bg-neutral-800 p-2"
-              />
-              <input
-                v-model="openingHour.to"
-                type="time"
-                class="rounded border border-neutral-700 bg-neutral-800 p-2"
-              />
+            <div v-if="expandedDay === hour.id" class="oh__day-body">
+              <div class="oh__grid">
+                <AppField v-model="hour.from" label="Von" type="time" :disabled="hour.off_day" />
+                <AppField v-model="hour.to" label="Bis" type="time" :disabled="hour.off_day" />
+              </div>
+              <AppSwitch v-model="hour.off_day" label="Geschlossen" hint="Der Tag wird für Buchungen gesperrt." />
             </div>
-            <label class="mt-2 inline-flex cursor-pointer items-center">
-              <input v-model="openingHour.off_day" type="checkbox" class="peer sr-only" />
-              <div
-                class="relative h-6 w-11 rounded-full bg-neutral-700 after:absolute after:start-[2px] after:top-[2px] after:h-5 after:w-5 after:rounded-full after:border after:border-white after:bg-white after:transition-all after:content-[''] peer-checked:bg-gold-500 peer-checked:after:translate-x-full peer-focus:outline-none peer-focus:ring-4 rtl:peer-checked:after:-translate-x-full"
-              />
-              <span class="ms-3 text-sm font-medium text-neutral-300">Geschlossen</span>
-            </label>
           </div>
+
+          <AppButton variant="primary" block :loading="savingHours" @click="saveOpeningHours">
+            Öffnungszeiten speichern
+          </AppButton>
+        </template>
+      </AppSection>
+
+      <AppSection :title="isAdmin ? 'Urlaub' : 'Urlaubsantrag'">
+        <AppSelect
+          v-if="isAdmin"
+          :model-value="filterEmployeeId"
+          label="Mitarbeiter"
+          placeholder="Alle Mitarbeiter"
+          :options="employees.map((employee) => ({
+            value: String(employee.id),
+            label: employee.staff_name || employee.display_name || employee.name,
+          }))"
+          @update:model-value="onFilterChange(String($event))"
+        />
+
+        <div class="oh__month">
+          <AppIconButton label="Vorheriger Monat" @click="shiftCalendarMonth(-1)">
+            <AppIcon name="chevron-left" />
+          </AppIconButton>
+          <span class="oh__month-label">{{ calendarMonthLabel }}</span>
+          <AppIconButton label="Nächster Monat" @click="shiftCalendarMonth(1)">
+            <AppIcon name="chevron-right" />
+          </AppIconButton>
         </div>
-      </div>
-      <button
-        type="button"
-        class="mt-4 block w-full rounded bg-gold-600 px-4 py-2 text-xs text-white"
-        @click="saveOpeningHours"
-      >
-        Speichern
-      </button>
-      <hr class="my-12 border-neutral-600" />
-    </template>
 
-    <h2 class="text-sm font-medium text-neutral-200">
-      {{ isAdmin ? "Urlaub" : "Mein Urlaub" }}
-    </h2>
-    <p class="mt-1 text-xs text-neutral-400">
-      {{
-        isAdmin
-          ? "Urlaubstage eintragen oder Anträge freigeben."
-          : "Tippe im Kalender auf Von- und Bis-Tag, dann Antrag absenden."
-      }}
-    </p>
-    <hr class="my-2 border-neutral-600" />
+        <div class="oh__weekdays" aria-hidden="true">
+          <span v-for="weekday in WEEKDAYS" :key="weekday">{{ weekday }}</span>
+        </div>
 
-    <div class="rounded bg-neutral-800 p-4">
-      <div v-if="isAdmin" class="mb-3">
-        <label class="flex flex-col text-xs text-neutral-200" for="holiday-employee-filter">
-          Mitarbeiter
-          <select
-            id="holiday-employee-filter"
-            v-model="filterEmployeeId"
-            class="mt-1 w-full rounded border border-neutral-700 bg-neutral-900 p-2 text-sm text-neutral-100"
-            @change="onFilterChange"
+        <div class="oh__cal" role="grid">
+          <button
+            v-for="(cell, index) in calendarCells"
+            :key="`${cell.iso || 'empty'}-${index}`"
+            type="button"
+            role="gridcell"
+            class="oh__cell"
+            :class="dayCellClass(cell)"
+            :disabled="!cell.iso"
+            :aria-pressed="cell.iso ? isInSelection(cell.iso) : undefined"
+            @click="cell.iso && onCalendarDayClick(cell.iso)"
           >
-            <option value="">Alle Mitarbeiter</option>
-            <option v-for="employee in employees" :key="employee.id" :value="String(employee.id)">
-              {{ employee.staff_name || employee.display_name || employee.name }}
-            </option>
-          </select>
-        </label>
-      </div>
+            <span v-if="cell.iso">{{ cell.day }}</span>
+          </button>
+        </div>
 
-      <div class="mb-3 flex items-center justify-between gap-2">
-        <button
-          type="button"
-          class="rounded bg-neutral-700 px-3 py-1.5 text-xs text-neutral-200"
-          @click="shiftCalendarMonth(-1)"
-        >
-          ←
-        </button>
-        <h3 class="text-sm font-medium text-neutral-100">
-          {{ calendarMonthLabel }}
-        </h3>
-        <button
-          type="button"
-          class="rounded bg-neutral-700 px-3 py-1.5 text-xs text-neutral-200"
-          @click="shiftCalendarMonth(1)"
-        >
-          →
-        </button>
-      </div>
+        <ul class="oh__legend">
+          <li><span class="oh__dot oh__dot--pending" />Ausstehend</li>
+          <li><span class="oh__dot oh__dot--approved" />Genehmigt</li>
+          <li><span class="oh__dot oh__dot--rejected" />Abgelehnt</li>
+          <li><span class="oh__dot oh__dot--selected" />Auswahl</li>
+        </ul>
 
-      <div class="mb-2 grid grid-cols-7 gap-1 text-center text-[10px] uppercase text-neutral-500">
-        <span v-for="weekday in weekdays" :key="weekday">{{ weekday }}</span>
-      </div>
+        <div class="oh__grid">
+          <AppField v-model="fromDate" label="Von" type="date" />
+          <AppField v-model="toDate" label="Bis" type="date" />
+        </div>
 
-      <div class="grid grid-cols-7 gap-1">
-        <button
-          v-for="(cell, index) in calendarCells"
-          :key="`${cell.iso || 'empty'}-${index}`"
-          type="button"
-          class="aspect-square rounded text-xs transition-colors"
-          :class="dayCellClass(cell)"
-          :disabled="!cell.iso"
-          @click="cell.iso && onCalendarDayClick(cell.iso)"
-        >
-          <span v-if="cell.iso">{{ cell.day }}</span>
-        </button>
-      </div>
+        <p v-if="needsEmployeePick" class="oh__hint">
+          Zum Eintragen bitte oben einen Mitarbeiter wählen.
+        </p>
 
-      <div class="mt-3 flex flex-wrap gap-3 text-[10px] text-neutral-400">
-        <span class="inline-flex items-center gap-1">
-          <span class="h-2.5 w-2.5 rounded-sm bg-yellow-500/70" /> Ausstehend
-        </span>
-        <span class="inline-flex items-center gap-1">
-          <span class="h-2.5 w-2.5 rounded-sm bg-green-500/70" /> Genehmigt
-        </span>
-        <span class="inline-flex items-center gap-1">
-          <span class="h-2.5 w-2.5 rounded-sm bg-red-500/70" /> Abgelehnt
-        </span>
-        <span class="inline-flex items-center gap-1">
-          <span class="h-2.5 w-2.5 rounded-sm bg-gold-600/80" /> Auswahl
-        </span>
-      </div>
+        <div class="oh__actions">
+          <AppButton v-if="fromDate" variant="ghost" @click="clearHolidaySelection">Auswahl leeren</AppButton>
+          <AppButton
+            variant="primary"
+            :disabled="!fromDate || needsEmployeePick"
+            :loading="savingHoliday"
+            @click="saveHoliday"
+          >
+            {{ isAdmin ? "Urlaub speichern" : "Antrag senden" }}
+          </AppButton>
+        </div>
+      </AppSection>
 
-      <div class="mt-4 grid grid-cols-1 gap-3 md:grid-cols-3">
-        <label class="flex flex-col text-xs text-neutral-200">
-          Von
-          <input
-            v-model="from_date"
-            type="date"
-            class="mt-1 w-full rounded border border-neutral-700 bg-neutral-900 p-2 text-neutral-200"
-          />
-        </label>
-        <label class="flex flex-col text-xs text-neutral-200">
-          Bis
-          <input
-            v-model="to_date"
-            type="date"
-            class="mt-1 w-full rounded border border-neutral-700 bg-neutral-900 p-2 text-neutral-200"
-          />
-        </label>
-        <button
-          type="button"
-          class="rounded bg-gold-600 px-4 py-2 text-sm text-white disabled:opacity-50 md:self-end"
-          :disabled="!from_date || (isAdmin && !filterEmployeeId && employees.length > 1)"
-          @click="saveHoliday"
-        >
-          {{ isAdmin ? "Urlaub speichern" : "Antrag senden" }}
-        </button>
-      </div>
-      <p v-if="isAdmin && !filterEmployeeId && employees.length > 1" class="mt-2 text-[11px] text-neutral-500">
-        Zum Eintragen bitte einen Mitarbeiter im Filter wählen.
-      </p>
-      <button
-        v-if="from_date"
-        type="button"
-        class="mt-2 text-xs text-neutral-400 underline"
-        @click="clearHolidaySelection"
-      >
-        Auswahl zurücksetzen
-      </button>
+      <AppSection :title="isAdmin ? 'Offene Anträge & kommende Tage' : 'Meine Anträge'" flush>
+        <AppSkeleton v-if="loadingHolidays" :lines="2" variant="card" label="Urlaube werden geladen" />
+
+        <EmptyState
+          v-else-if="actionHolidays.length === 0"
+          title="Keine offenen oder kommenden Urlaubstage"
+          body="Über den Kalender oben lassen sich neue Tage eintragen."
+        />
+
+        <template v-else>
+          <ListRow
+            v-for="holiday in actionHolidays"
+            :key="holiday.id"
+            :title="formatDay(holiday.date)"
+            :subtitle="holidaySubtitle(holiday)"
+          >
+            <template #trailing>
+              <AppIconButton
+                v-if="isAdmin && holiday.status === 'pending'"
+                label="Genehmigen"
+                :disabled="busyHolidayId === holiday.id"
+                @click="approveHoliday(holiday.id)"
+              >
+                <AppIcon name="check" :stroke-width="2.2" />
+              </AppIconButton>
+              <AppIconButton
+                v-if="isAdmin && holiday.status === 'pending'"
+                label="Ablehnen"
+                danger
+                :disabled="busyHolidayId === holiday.id"
+                @click="rejectHoliday(holiday.id)"
+              >
+                <AppIcon name="close" :stroke-width="2.2" />
+              </AppIconButton>
+              <AppIconButton
+                label="Urlaubstag löschen"
+                danger
+                :disabled="busyHolidayId === holiday.id"
+                @click="deleteHoliday(holiday.id)"
+              >
+                <AppIcon name="trash" />
+              </AppIconButton>
+            </template>
+          </ListRow>
+        </template>
+      </AppSection>
     </div>
 
-    <div v-if="actionHolidays.length > 0" class="mt-4 flex flex-col rounded bg-neutral-800 p-4">
-      <h3 class="mb-3 text-xs font-medium uppercase tracking-wide text-neutral-400">
-        {{ isAdmin ? "Offene Anträge & kommende Tage" : "Meine Anträge" }}
-      </h3>
-      <div
-        v-for="holiday in actionHolidays"
-        :key="holiday.id"
-        class="mb-4 flex w-full items-center justify-between last:mb-0"
-      >
-        <div class="text-sm text-neutral-200">
-          {{ formatDay(holiday.date) }}
-          <span
-            v-if="holiday.status"
-            class="ml-2 rounded px-1.5 py-0.5 text-[10px] uppercase"
-            :class="statusBadgeClass(holiday.status)"
-          >{{ statusLabel(holiday.status) }}</span>
-          <span v-if="isAdmin && holiday.user" class="ml-2 text-xs text-neutral-400">
-            {{ holiday.user.display_name || holiday.user.name }}
-          </span>
-        </div>
-        <div class="flex items-center gap-2">
-          <button
-            v-if="isAdmin && holiday.status === 'pending'"
-            type="button"
-            class="rounded bg-green-800 px-2 py-1 text-[10px] text-white"
-            @click="approveHoliday(holiday.id)"
-          >
-            OK
-          </button>
-          <button
-            v-if="isAdmin && holiday.status === 'pending'"
-            type="button"
-            class="rounded bg-red-900 px-2 py-1 text-[10px] text-white"
-            @click="rejectHoliday(holiday.id)"
-          >
-            Nein
-          </button>
-          <button type="button" @click="deleteHoliday(holiday.id)">
-            <img src="/delete.svg" class="h-6 w-6" alt="Löschen" />
-          </button>
-        </div>
-      </div>
-    </div>
-    <div
-      v-else
-      class="mt-4 flex flex-col items-center justify-center rounded bg-neutral-800 py-6 text-center"
+    <AppSheet
+      v-model="conflictSheetOpen"
+      title="Terminkonflikte"
+      subtitle="Diese Termine liegen im gewählten Urlaub."
+      size="full"
     >
-      <p class="text-neutral-400">Keine offenen oder kommenden Urlaubstage in dieser Ansicht.</p>
-    </div>
+      <div class="oh__conflicts">
+        <AppCheckRow
+          v-for="appointment in conflictingAppointments || []"
+          :key="appointment.id"
+          v-model="appointment.selected"
+          :label="`${formatDay(appointment.date)} um ${appointment.time} Uhr`"
+          :hint="appointment.customer?.name"
+        />
+      </div>
+
+      <template #footer>
+        <AppButton variant="secondary" @click="conflictSheetOpen = false">Behalten</AppButton>
+        <AppButton variant="danger" :loading="cancelling" @click="cancelSelectedAppointments">
+          Stornieren
+        </AppButton>
+      </template>
+    </AppSheet>
   </div>
 </template>
 
 <script setup>
 const api = useBookingApi();
-const notificationStore = useNotificationStore();
+const toast = useToast();
+const { confirm } = useConfirm();
 const { isAdmin } = useAuth();
 
-const weekdays = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
-const monthNames = [
+const WEEKDAYS = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
+const MONTH_NAMES = [
   "Januar",
   "Februar",
   "März",
@@ -284,27 +212,45 @@ const monthNames = [
 const calendarCursor = ref(new Date(new Date().getFullYear(), new Date().getMonth(), 1));
 
 const openingHours = ref([]);
+const expandedDay = ref(null);
+const loadingHours = ref(true);
+const savingHours = ref(false);
+
 const employees = ref([]);
 const filterEmployeeId = ref("");
 const holidays = ref([]);
-const conflictingAppointments = ref(null);
-const cancelledAppointments = ref(null);
-const from_date = ref("");
-const to_date = ref("");
+const loadingHolidays = ref(true);
+const savingHoliday = ref(false);
+const busyHolidayId = ref(null);
 
-const showConflictDialog = computed(
-  () => Array.isArray(conflictingAppointments.value) && conflictingAppointments.value.length > 0,
+const conflictingAppointments = ref(null);
+const conflictSheetOpen = ref(false);
+const cancelling = ref(false);
+
+const fromDate = ref("");
+const toDate = ref("");
+
+const isoOf = (value) => {
+  if (!value) return "";
+  if (typeof value === "string") return value.slice(0, 10);
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? "" : toIsoDate(parsed);
+};
+
+const today = toIsoDate(new Date());
+
+const calendarMonthLabel = computed(
+  () => `${MONTH_NAMES[calendarCursor.value.getMonth()]} ${calendarCursor.value.getFullYear()}`,
 );
 
-const calendarMonthLabel = computed(() => {
-  const d = calendarCursor.value;
-  return `${monthNames[d.getMonth()]} ${d.getFullYear()}`;
-});
+const needsEmployeePick = computed(
+  () => isAdmin.value && !filterEmployeeId.value && employees.value.length > 1,
+);
 
 const holidayByDate = computed(() => {
   const map = new Map();
   for (const holiday of holidays.value) {
-    const key = String(holiday.date ?? "").slice(0, 10);
+    const key = isoOf(holiday.date);
     if (!key) continue;
     const existing = map.get(key);
     if (!existing || holiday.status === "approved" || existing.status === "rejected") {
@@ -314,131 +260,104 @@ const holidayByDate = computed(() => {
   return map;
 });
 
-/** Liste: kommende Tage + alle offenen Anträge (auch vergangen, falls noch pending) */
-const actionHolidays = computed(() => {
-  const today = toIsoDate(new Date());
-  return holidays.value
+/** Kommende Tage plus alle offenen Anträge — auch wenn sie in der Vergangenheit liegen. */
+const actionHolidays = computed(() =>
+  holidays.value
     .filter((holiday) => {
-      const date = toIsoDate(holiday.date ?? holiday.from_date);
+      const date = isoOf(holiday.date ?? holiday.from_date);
       if (!date) return false;
-      if (holiday.status === "pending") return true;
-      return date >= today;
+      return holiday.status === "pending" || date >= today;
     })
-    .sort((a, b) => String(a.date).localeCompare(String(b.date)));
-});
+    .sort((a, b) => String(a.date).localeCompare(String(b.date))),
+);
 
 const calendarCells = computed(() => {
   const year = calendarCursor.value.getFullYear();
   const month = calendarCursor.value.getMonth();
-  const first = new Date(year, month, 1);
   const daysInMonth = new Date(year, month + 1, 0).getDate();
-  const startPad = (first.getDay() + 6) % 7;
+  const startPad = (new Date(year, month, 1).getDay() + 6) % 7;
   const cells = [];
 
-  for (let i = 0; i < startPad; i++) {
+  for (let index = 0; index < startPad; index += 1) {
     cells.push({ iso: null, day: null });
   }
-  for (let day = 1; day <= daysInMonth; day++) {
-    const iso = `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
-    cells.push({ iso, day });
-  }
-  while (cells.length % 7 !== 0) {
-    cells.push({ iso: null, day: null });
+  for (let day = 1; day <= daysInMonth; day += 1) {
+    cells.push({ iso: toIsoDate(new Date(year, month, day)), day });
   }
   return cells;
 });
 
-const toIsoDate = (value) => {
-  if (!value) return "";
-  if (typeof value === "string") return value.slice(0, 10);
-  const d = new Date(value);
-  if (Number.isNaN(d.getTime())) return "";
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-};
-
 const formatDay = (value) => {
-  const iso = toIsoDate(value);
+  const iso = isoOf(value);
   if (!iso) return "—";
-  return new Date(`${iso}T12:00:00`).toLocaleDateString("de-DE");
+  return new Date(`${iso}T12:00:00`).toLocaleDateString("de-DE", {
+    weekday: "short",
+    day: "numeric",
+    month: "long",
+  });
 };
 
 const statusLabel = (status) => {
   if (status === "pending") return "Ausstehend";
   if (status === "approved") return "Genehmigt";
   if (status === "rejected") return "Abgelehnt";
-  return status;
+  return status || "";
 };
 
-const statusBadgeClass = (status) => {
-  if (status === "pending") return "bg-yellow-900/40 text-yellow-300";
-  if (status === "approved") return "bg-green-900/40 text-green-300";
-  if (status === "rejected") return "bg-red-900/40 text-red-300";
-  return "bg-neutral-700 text-neutral-300";
+const holidaySubtitle = (holiday) => {
+  const parts = [statusLabel(holiday.status)];
+  if (isAdmin.value && holiday.user) {
+    parts.push(holiday.user.display_name || holiday.user.name);
+  }
+  return parts.filter(Boolean).join(" · ");
 };
 
 const isInSelection = (iso) => {
-  if (!from_date.value || !iso) return false;
-  const from = from_date.value;
-  const to = to_date.value || from_date.value;
-  return iso >= from && iso <= to;
+  if (!fromDate.value || !iso) return false;
+  return iso >= fromDate.value && iso <= (toDate.value || fromDate.value);
 };
 
 const dayCellClass = (cell) => {
-  if (!cell.iso) return "pointer-events-none opacity-0";
+  if (!cell.iso) return "oh__cell--empty";
+  if (isInSelection(cell.iso)) return "oh__cell--selected";
 
-  const holiday = holidayByDate.value.get(cell.iso);
-  const selected = isInSelection(cell.iso);
-  const today = toIsoDate(new Date());
-
-  if (selected) {
-    return "bg-gold-600 text-white font-medium";
-  }
-  if (holiday?.status === "approved") {
-    return "bg-green-900/50 text-green-200";
-  }
-  if (holiday?.status === "pending") {
-    return "bg-yellow-900/40 text-yellow-200";
-  }
-  if (holiday?.status === "rejected") {
-    return "bg-red-900/40 text-red-200";
-  }
-  if (cell.iso === today) {
-    return "bg-neutral-700 text-neutral-100 ring-1 ring-gold-600/50";
-  }
-  return "bg-neutral-900/60 text-neutral-300 hover:bg-neutral-700";
+  const status = holidayByDate.value.get(cell.iso)?.status;
+  if (status === "approved") return "oh__cell--approved";
+  if (status === "pending") return "oh__cell--pending";
+  if (status === "rejected") return "oh__cell--rejected";
+  if (cell.iso === today) return "oh__cell--today";
+  return "";
 };
 
 const shiftCalendarMonth = (delta) => {
-  const d = calendarCursor.value;
-  calendarCursor.value = new Date(d.getFullYear(), d.getMonth() + delta, 1);
+  const cursor = calendarCursor.value;
+  calendarCursor.value = new Date(cursor.getFullYear(), cursor.getMonth() + delta, 1);
 };
 
 const onCalendarDayClick = (iso) => {
-  if (!from_date.value || (from_date.value && to_date.value)) {
-    from_date.value = iso;
-    to_date.value = "";
+  if (!fromDate.value || (fromDate.value && toDate.value)) {
+    fromDate.value = iso;
+    toDate.value = "";
     return;
   }
-  if (iso < from_date.value) {
-    to_date.value = from_date.value;
-    from_date.value = iso;
+  if (iso < fromDate.value) {
+    toDate.value = fromDate.value;
+    fromDate.value = iso;
     return;
   }
-  to_date.value = iso;
+  toDate.value = iso;
 };
 
 const clearHolidaySelection = () => {
-  from_date.value = "";
-  to_date.value = "";
-};
-
-const notify = (title, message) => {
-  notificationStore.showNotification(title, message);
-  setTimeout(() => notificationStore.hideNotification(), 3000);
+  fromDate.value = "";
+  toDate.value = "";
 };
 
 const fetchOpeningHours = async () => {
-  if (!isAdmin.value) return;
+  if (!isAdmin.value) {
+    loadingHours.value = false;
+    return;
+  }
   try {
     const data = await api.getBusinessHours();
     data.forEach((item) => {
@@ -448,24 +367,26 @@ const fetchOpeningHours = async () => {
       openingHours.value = data;
     }
   } catch {
-    // Admin-Seite bleibt nutzbar ohne Shop-Zeiten
+    // Ohne Shop-Zeiten bleibt der Urlaubsteil der Seite nutzbar.
+  } finally {
+    loadingHours.value = false;
   }
 };
 
 const saveOpeningHours = async () => {
-  openingHours.value.forEach((item) => {
-    item.off_day = Number(item.off_day);
-  });
-
+  savingHours.value = true;
   try {
-    const data = await api.saveBusinessHours(openingHours.value);
-    notify("Erfolg", "Öffnungszeiten gespeichert");
+    const payload = openingHours.value.map((item) => ({ ...item, off_day: Number(item.off_day) }));
+    const data = await api.saveBusinessHours(payload);
     data.forEach((item) => {
       item.off_day = Boolean(item.off_day);
     });
     openingHours.value = data;
-  } catch {
-    notify("Fehler", "Öffnungszeiten konnten nicht gespeichert werden");
+    toast.success("Öffnungszeiten gespeichert.");
+  } catch (error) {
+    toast.fromError(error, "Öffnungszeiten konnten nicht gespeichert werden.");
+  } finally {
+    savingHours.value = false;
   }
 };
 
@@ -479,98 +400,143 @@ const fetchEmployees = async () => {
 };
 
 const fetchHolidays = async () => {
+  loadingHolidays.value = true;
   try {
     const options = {};
     if (isAdmin.value && filterEmployeeId.value) {
       options.user_id = Number(filterEmployeeId.value);
     }
     holidays.value = await api.getHolidays(options);
-  } catch {
-    notify("Fehler", "Fehler beim Laden der Urlaube");
+  } catch (error) {
+    toast.fromError(error, "Urlaube konnten nicht geladen werden.");
+  } finally {
+    loadingHolidays.value = false;
   }
 };
 
-const onFilterChange = async () => {
+const onFilterChange = async (value) => {
+  filterEmployeeId.value = value;
   clearHolidaySelection();
   await fetchHolidays();
 };
 
 const saveHoliday = async () => {
-  if (!from_date.value) return;
-  if (isAdmin.value && !filterEmployeeId.value && employees.value.length > 1) {
-    notify("Hinweis", "Bitte zuerst einen Mitarbeiter wählen");
+  if (!fromDate.value) return;
+  if (needsEmployeePick.value) {
+    toast.info("Bitte zuerst einen Mitarbeiter wählen.");
     return;
   }
+
+  savingHoliday.value = true;
   try {
     const options =
       isAdmin.value && filterEmployeeId.value
         ? { user_id: Number(filterEmployeeId.value) }
         : undefined;
-    const data = await api.createHoliday(
-      from_date.value,
-      to_date.value || from_date.value,
-      options,
-    );
-    notify("Erfolg", isAdmin.value ? "Urlaub gespeichert" : "Urlaubsantrag eingereicht");
+    const data = await api.createHoliday(fromDate.value, toDate.value || fromDate.value, options);
+
+    toast.success(isAdmin.value ? "Urlaub gespeichert." : "Urlaubsantrag eingereicht.");
     clearHolidaySelection();
     await fetchHolidays();
+
     const conflicts = Array.isArray(data?.conflicting_appointments)
       ? data.conflicting_appointments.filter((appointment) => appointment?.id != null)
       : [];
-    conflictingAppointments.value = conflicts.length > 0 ? conflicts : null;
     if (conflicts.length > 0) {
       conflicts.forEach((appointment) => {
         appointment.selected = true;
       });
+      conflictingAppointments.value = conflicts;
+      conflictSheetOpen.value = true;
     }
-  } catch {
-    notify("Fehler", "Urlaub konnte nicht gespeichert werden");
+  } catch (error) {
+    toast.fromError(error, "Urlaub konnte nicht gespeichert werden.");
+  } finally {
+    savingHoliday.value = false;
   }
 };
 
 const approveHoliday = async (id) => {
+  busyHolidayId.value = id;
   try {
     await api.approveHoliday(id);
     await fetchHolidays();
-    notify("Erfolg", "Urlaub genehmigt");
-  } catch {
-    notify("Fehler", "Freigabe fehlgeschlagen");
+    toast.success("Urlaub genehmigt.");
+  } catch (error) {
+    toast.fromError(error, "Freigabe fehlgeschlagen.");
+  } finally {
+    busyHolidayId.value = null;
   }
 };
 
 const rejectHoliday = async (id) => {
+  busyHolidayId.value = id;
   try {
     await api.rejectHoliday(id);
     await fetchHolidays();
-    notify("Erfolg", "Urlaub abgelehnt");
-  } catch {
-    notify("Fehler", "Ablehnung fehlgeschlagen");
+    toast.success("Urlaub abgelehnt.");
+  } catch (error) {
+    toast.fromError(error, "Ablehnung fehlgeschlagen.");
+  } finally {
+    busyHolidayId.value = null;
+  }
+};
+
+const deleteHoliday = async (id) => {
+  const ok = await confirm({
+    title: "Urlaubstag löschen?",
+    confirmLabel: "Löschen",
+    danger: true,
+  });
+  if (!ok) return;
+
+  busyHolidayId.value = id;
+  try {
+    await api.deleteHoliday(id);
+    await fetchHolidays();
+    toast.success("Urlaub gelöscht.");
+  } catch (error) {
+    toast.fromError(error, "Urlaub konnte nicht gelöscht werden.");
+  } finally {
+    busyHolidayId.value = null;
   }
 };
 
 const cancelSelectedAppointments = async () => {
-  const selected = (conflictingAppointments.value ?? []).filter((appointment) => appointment.selected);
-  if (selected.length === 0) return;
-  if (!confirm("Willst du diese Buchung wirklich stornieren?")) return;
+  const selected = (conflictingAppointments.value ?? []).filter(
+    (appointment) => appointment.selected,
+  );
+  if (selected.length === 0) {
+    toast.info("Keine Termine ausgewählt.");
+    return;
+  }
+
+  const ok = await confirm({
+    title: `${selected.length} Termin(e) stornieren?`,
+    body: "Die betroffenen Kunden werden über die Stornierung informiert.",
+    confirmLabel: "Stornieren",
+    danger: true,
+  });
+  if (!ok) return;
+
+  cancelling.value = true;
+  let cancelled = 0;
   for (const appointment of selected) {
     try {
       await api.cancelAppointmentAdmin(appointment.id);
-      cancelledAppointments.value = (cancelledAppointments.value ?? 0) + 1;
+      cancelled += 1;
     } catch {
-      // weiter
+      // Einzelne Fehlschläge dürfen den Rest der Liste nicht blockieren.
     }
   }
+  cancelling.value = false;
+  conflictSheetOpen.value = false;
   conflictingAppointments.value = null;
-};
 
-const deleteHoliday = async (id) => {
-  if (!confirm("Bist du sicher, dass du diesen Urlaubstag löschen möchtest?")) return;
-  try {
-    await api.deleteHoliday(id);
-    notify("Erfolg", "Urlaub gelöscht");
-    await fetchHolidays();
-  } catch {
-    notify("Fehler", "Urlaub konnte nicht gelöscht werden");
+  if (cancelled === selected.length) {
+    toast.success(`${cancelled} Termin(e) storniert.`);
+  } else {
+    toast.error(`${cancelled} von ${selected.length} Terminen storniert.`);
   }
 };
 
@@ -578,6 +544,208 @@ onMounted(async () => {
   await Promise.all([fetchOpeningHours(), fetchEmployees(), fetchHolidays()]);
 });
 </script>
+
+<style scoped>
+.oh {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.oh__day {
+  border-bottom: 1px solid var(--admin-border-soft, #2f2f2f);
+}
+
+.oh__day-head {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: var(--tap-min, 44px);
+  padding: 0.25rem 0;
+  border: none;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.oh__day-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 0.875rem;
+  color: #e5e5e5;
+}
+
+.oh__day-summary {
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  color: #a3a3a3;
+  white-space: nowrap;
+}
+
+.oh__day-summary--closed {
+  color: #737373;
+}
+
+.oh__day-chevron {
+  display: inline-flex;
+  width: 1rem;
+  height: 1rem;
+  flex-shrink: 0;
+  color: #737373;
+  transition: transform 180ms ease;
+}
+
+.oh__day-chevron--open {
+  transform: rotate(90deg);
+}
+
+.oh__day-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  padding: 0.25rem 0 0.75rem;
+}
+
+.oh__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.625rem;
+}
+
+.oh__month {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.oh__month-label {
+  font-size: 0.9375rem;
+  font-weight: 500;
+  color: #e5e5e5;
+}
+
+.oh__weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 0.125rem;
+}
+
+.oh__weekdays span {
+  text-align: center;
+  font-size: 0.625rem;
+  text-transform: uppercase;
+  color: #737373;
+}
+
+.oh__cal {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 0.1875rem;
+}
+
+.oh__cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--tap-min, 44px);
+  border: 1px solid transparent;
+  border-radius: 0.5rem;
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  color: #d4d4d4;
+  background-color: rgba(23, 23, 23, 0.7);
+  cursor: pointer;
+}
+
+.oh__cell--empty {
+  pointer-events: none;
+  opacity: 0;
+}
+
+.oh__cell--selected {
+  color: #fff;
+  font-weight: 600;
+  background-color: var(--admin-gold, #8f6c3f);
+}
+
+.oh__cell--approved {
+  color: #bbf7d0;
+  background-color: rgba(21, 128, 61, 0.35);
+}
+
+.oh__cell--pending {
+  color: #fde68a;
+  background-color: rgba(161, 98, 7, 0.35);
+}
+
+.oh__cell--rejected {
+  color: #fecaca;
+  background-color: rgba(153, 27, 27, 0.35);
+}
+
+.oh__cell--today {
+  border-color: rgba(143, 108, 63, 0.7);
+  color: #fff;
+}
+
+.oh__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.oh__legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: 0.6875rem;
+  color: #8f8f8f;
+}
+
+.oh__dot {
+  width: 0.625rem;
+  height: 0.625rem;
+  border-radius: 0.1875rem;
+}
+
+.oh__dot--pending {
+  background-color: rgba(161, 98, 7, 0.9);
+}
+
+.oh__dot--approved {
+  background-color: rgba(21, 128, 61, 0.9);
+}
+
+.oh__dot--rejected {
+  background-color: rgba(153, 27, 27, 0.9);
+}
+
+.oh__dot--selected {
+  background-color: var(--admin-gold, #8f6c3f);
+}
+
+.oh__hint {
+  font-size: 0.75rem;
+  color: #737373;
+}
+
+.oh__actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.oh__actions > * {
+  flex: 1 1 0;
+}
+
+.oh__conflicts {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+}
+</style>
 
 <style>
 #usercentrics-root {

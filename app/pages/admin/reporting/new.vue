@@ -1,87 +1,74 @@
 <template>
-  <div class="admin-page px-4">
-    <div class="flex justify-between items-center">
-      <h2 class="text-md font-medium text-neutral-200 text-sm">
-        Kunde hinzufügen
-      </h2>
-      <nuxt-link
-        to="/admin/reporting"
-        class="bg-gold-600 text-white px-4 py-2 rounded text-xs"
-        >Abbrechen</nuxt-link
-      >
-    </div>
-    <hr class="my-2 border-neutral-600" />
-    <div class="my-4 flex flex-col bg-neutral-800 rounded p-4">
-      <div class="flex items-center justify-between w-full">
-        <div class="flex flex-col w-full mb-4">
-          <label class="flex flex-col text-neutral-200 text-sm">
-            Name des Kunden
-            <input
-              type="text"
-              v-model="customerData.name"
-              class="border bg-neutral-800 border-neutral-700 rounded p-2"
-              placeholder="Name"
-          /></label>
-          <label class="flex flex-col mt-4 text-neutral-200 text-sm">
-            Email des Kunden
-            <input
-              v-model="customerData.email"
-              type="email"
-              class="border bg-neutral-800 border-neutral-700 rounded p-2 mt-2"
-              placeholder="Beschreibung"
-            />
-          </label>
-          <label class="flex flex-col mt-4 text-neutral-200 text-sm">
-            Telefonnummer des Kunden
-            <input
-              type="text"
-              v-model="customerData.phone"
-              class="border bg-neutral-800 border-neutral-700 rounded p-2 mt-2"
-              placeholder="Dauer in Minuten"
-            />
-          </label>
-        </div>
+  <div class="admin-page">
+    <PageHeader title="Kunde anlegen" back-to="/admin/reporting" />
+
+    <form class="form" @submit.prevent="saveCustomer">
+      <AppSection title="Kontakt">
+        <AppField v-model="form.name" label="Name" autocomplete="name" required :error="errors.name" />
+        <AppField v-model="form.email" label="E-Mail" type="email" autocomplete="email" required :error="errors.email" />
+        <AppField v-model="form.phone" label="Telefon" type="tel" autocomplete="tel" required :error="errors.phone" />
+      </AppSection>
+
+      <div class="form__actions">
+        <AppButton variant="secondary" to="/admin/reporting">Abbrechen</AppButton>
+        <AppButton variant="primary" type="submit" :loading="saving">Speichern</AppButton>
       </div>
-      <button
-        class="bg-gold-600 text-white px-4 py-2 block w-full rounded mt-4 text-xs"
-        @click="saveCustomer"
-      >
-        Speichern
-      </button>
-    </div>
+    </form>
   </div>
 </template>
 
 <script setup>
 const api = useBookingApi();
+const router = useRouter();
+const toast = useToast();
 
-const customerData = ref({
-  name: "",
-  email: "",
-  phone: "",
-});
+const saving = ref(false);
+const errors = ref({});
+const form = ref({ name: "", email: "", phone: "" });
 
 const saveCustomer = async () => {
-  if (!customerData.value.name || !customerData.value.email || !customerData.value.phone) {
-    alert("Bitte fülle alle Felder aus");
+  const next = {};
+  if (!form.value.name.trim()) next.name = "Name fehlt.";
+  if (!form.value.email.trim()) next.email = "E-Mail fehlt.";
+  if (!form.value.phone.trim()) next.phone = "Telefon fehlt.";
+  errors.value = next;
+  if (Object.keys(next).length > 0) {
+    toast.error("Bitte die markierten Felder prüfen.", "Angaben fehlen");
     return;
   }
 
+  saving.value = true;
   try {
-    await api.createCustomer({
-      name: customerData.value.name,
-      email: customerData.value.email,
-      phone: customerData.value.phone,
-    });
-    alert("Kunde wurde erfolgreich erstellt");
-    customerData.value = { name: "", email: "", phone: "" };
-  } catch {
-    alert("Fehler beim Erstellen des Kunden");
+    await api.createCustomer({ ...form.value });
+    toast.success("Kunde wurde erstellt.");
+    await router.push("/admin/reporting");
+  } catch (error) {
+    toast.fromError(error, "Kunde konnte nicht erstellt werden.");
+  } finally {
+    saving.value = false;
   }
 };
 </script>
 
+<style scoped>
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.form__actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.form__actions > * {
+  flex: 1 1 0;
+}
+</style>
+
 <style>
 #usercentrics-root {
   display: none;
-}</style>
+}
+</style>

@@ -1,4 +1,7 @@
 // https://nuxt.com/docs/api/configuration/nuxt-config
+import { existsSync } from "node:fs";
+import { readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import tailwindcss from "@tailwindcss/vite";
 import { filterBrokenPrecacheUrls } from "./pwa.manifest-transform";
 
@@ -16,14 +19,36 @@ export default defineNuxtConfig({
       ignore: ["/404", "/200"],
     },
   },
+
+  hooks: {
+    // `public/.htaccess` leitet jede unbekannte URL (z. B. `/admin/bookees/9472` beim
+    // direkten Aufruf im Browser) serverseitig auf `/200.html` um, damit das
+    // clientseitige Routing die Seite danach auflösen kann. Der "static"-Preset von
+    // Nitro erzeugt diese Fallback-Datei aber nicht von selbst — ohne sie liefert
+    // Apache für jede nicht vorab gerenderte Route einen eigenen Fehler statt der App.
+    async "nitro:init"(nitro) {
+      nitro.hooks.hook("prerender:done", async () => {
+        const { publicDir } = nitro.options.output;
+        const indexHtml = join(publicDir, "index.html");
+        if (!existsSync(indexHtml)) return;
+
+        const html = await readFile(indexHtml, "utf-8");
+        await Promise.all([
+          writeFile(join(publicDir, "200.html"), html),
+          writeFile(join(publicDir, "404.html"), html),
+        ]);
+      });
+    },
+  },
   runtimeConfig: {
     public: {
       /** Basis-URL der Booking-API inkl. `/api` — z. B. `http://127.0.0.1:8000/api` */
-      /* apiBase: "https://barber-mo.com/api", */
-      apiBase: "http://127.0.0.1:8000/api",
+      apiBase: "https://barber-mo.com/api",
     },
   },
   modules: ["@pinia/nuxt", "@nuxtjs/i18n", "@vite-pwa/nuxt"],
+  // Das Admin-UI-Kit wird ohne Pfad-Prefix registriert (<AppButton> statt <AdminUiAppButton>).
+  components: [{ path: "~/components/admin/ui", pathPrefix: false }, "~/components"],
   experimental: {
     scanPageMeta: true,
   },
@@ -113,7 +138,9 @@ export default defineNuxtConfig({
   },
 
   pwa: {
-    registerType: "autoUpdate",
+    // "prompt" statt "autoUpdate": das Admin-UI fragt vor dem Reload, damit kein
+    // halb ausgefülltes Formular unter dem Nutzer weggeladen wird.
+    registerType: "prompt",
     manifest: {
       name: "NOIR Admin",
       short_name: "NOIR Admin",
@@ -147,12 +174,36 @@ export default defineNuxtConfig({
       ],
     },
     workbox: {
-      navigateFallback: "/200.html",
-      navigateFallbackDenylist: [/^\/api/, /^\/_nuxt/, /^\/sw\.js$/, /^\/workbox-/],
+      // Kein navigateFallback: Diese App ist mehrseitig vorgerendert (nuxt generate),
+      // keine Single-Shell-SPA. Ein SW-seitiger navigateFallback auf /200.html würde
+      // *jede* volle Seiten-Navigation (Reload, <a href>-Links, Direktaufrufe) auf den
+      // gecachten Inhalt der Startseite umleiten, sobald der SW aktiv ist. Der Fallback
+      // für wirklich nicht vorgerenderte Routen läuft bereits serverseitig über
+      // public/.htaccess (Rewrite auf /200.html nur wenn keine echte Datei existiert).
       importScripts: ["/admin-push-handler.js"],
       globPatterns: ["**/*.{js,css,html,svg,png,ico,woff2,webmanifest}"],
       globIgnores: ["**/node_modules/**"],
       manifestTransforms: [filterBrokenPrecacheUrls],
+      runtimeCaching: [
+        {
+          // Nur öffentliche Stammdaten (Leistungen, Kategorien, Öffnungszeiten,
+          // Team, Settings). Termine, Kunden und Gutscheine bleiben ungecacht,
+          // damit keine Personendaten im Cache-Storage liegen.
+          urlPattern:
+            /^https?:\/\/[^/]+\/api\/(service|service-categories|business-hours|employees\/team|v2\/settings)(\/|\?|$)/,
+          handler: "NetworkFirst",
+          method: "GET",
+          options: {
+            cacheName: "noir-api-public",
+            networkTimeoutSeconds: 4,
+            // Kurz gehalten (statt z.B. 24h): Preise (auch mitarbeiterspezifische
+            // Abweichungen/Befristungen) sollen nach einer Änderung im Admin praktisch
+            // sofort sichtbar sein, nicht erst nach Ablauf eines langen Caches.
+            expiration: { maxEntries: 80, maxAgeSeconds: 5 * 60 },
+            cacheableResponse: { statuses: [200] },
+          },
+        },
+      ],
     },
     client: {
       installPrompt: true,

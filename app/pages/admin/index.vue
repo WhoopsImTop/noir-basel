@@ -1,54 +1,62 @@
 <template>
-  <div class="admin-page px-4">
-    <div class="w-full">
-      <div class="flex items-center justify-between">
-        <h2 class="text-md font-medium text-neutral-200">Kalender</h2>
+  <PullToRefresh :refreshing="refreshing" @refresh="pullRefresh">
+    <div class="admin-page">
+      <PageHeader title="Kalender" :subtitle="isAdmin ? 'Alle Termine und Pausen' : 'Deine Termine'">
+        <template #trailing>
+          <AppIconButton :label="isAdmin ? 'Termin oder Pause anlegen' : 'Pause anlegen'" @click="showModal = true">
+            <AppIcon name="plus" :stroke-width="2" />
+          </AppIconButton>
+        </template>
+      </PageHeader>
 
-        <button
-          @click="openModal"
-          class="bg-gold-600 text-white px-2 py-2 rounded text-xs flex items-center"
-        >
-          <img src="/add.svg" class="w-4 h-4" alt="" />
-          {{ isAdmin ? "Hinzufügen" : "Pause hinzufügen" }}
-        </button>
-      </div>
-      <hr class="my-2 border-neutral-600" />
+      <ClientOnly>
+        <CalendarComponent ref="calendar" />
+        <template #fallback>
+          <AppSkeleton :lines="5" variant="card" label="Kalender wird geladen" />
+        </template>
+      </ClientOnly>
 
-      <calendar-component :appointments-updated="appointmentsUpdated" />
+      <AdminCalendarFeedCard title="Apple Kalender" class="admin-index__feed" />
 
-      <booking-modal
+      <BookingModal
         v-if="showModal"
         :pause-only="!isAdmin"
-        @closeModal="closeModal"
-        @fetchAppointments="handleFetchAppointments"
+        @closeModal="showModal = false"
+        @fetchAppointments="onBookingSaved"
       />
     </div>
-  </div>
+  </PullToRefresh>
 </template>
 
 <script setup lang="ts">
 const calendarStore = useCalendarStore();
 const { isAdmin } = useAuth();
 
+const calendar = ref<{ refresh: () => Promise<void> } | null>(null);
 const showModal = ref(false);
-const appointmentsUpdated = ref(false);
+const refreshing = ref(false);
 
-const openModal = () => {
-  showModal.value = true;
+const pullRefresh = async () => {
+  refreshing.value = true;
+  try {
+    await calendar.value?.refresh();
+  } finally {
+    refreshing.value = false;
+  }
 };
 
-function handleFetchAppointments() {
-  appointmentsUpdated.value = !appointmentsUpdated.value;
-  calendarStore.triggerRefresh();
-  setTimeout(() => {
-    appointmentsUpdated.value = !appointmentsUpdated.value;
-  }, 1000);
-}
-
-const closeModal = () => {
+const onBookingSaved = () => {
   showModal.value = false;
+  calendarStore.triggerRefresh();
 };
+
 </script>
+
+<style scoped>
+.admin-index__feed {
+  margin-top: 1.5rem;
+}
+</style>
 
 <style>
 #usercentrics-root {

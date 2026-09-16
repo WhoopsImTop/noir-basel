@@ -39,6 +39,12 @@ export interface Service {
   old_price?: number | null;
   price_adjustments_since?: string | null;
   employees?: StaffEmployee[];
+  /** Present only when nested under a StaffEmployee.services entry. */
+  base_price?: number;
+  employee_price?: number | null;
+  employee_price_valid_from?: string | null;
+  employee_price_valid_until?: string | null;
+  employee_price_active?: boolean;
 }
 
 export interface AvailabilityDay {
