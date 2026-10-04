@@ -22,6 +22,10 @@
         </span>
       </div>
 
+      <AppButton v-if="isAdmin" variant="primary" block @click="showBookingModal = true">
+        Neuen Termin für diesen Kunden buchen
+      </AppButton>
+
       <form @submit.prevent="updateCustomerDetails">
         <AppSection title="Stammdaten">
           <AppField v-model="customerData.name" label="Name" autocomplete="name" required :error="errors.name" />
@@ -98,6 +102,14 @@
         {{ customerData.isBlocked ? "Blockierung aufheben" : "Kunde blockieren" }}
       </AppButton>
     </div>
+
+    <BookingModal
+      v-if="showBookingModal && customerData?.id"
+      start-with-appointment
+      :customer="customerData"
+      @closeModal="showBookingModal = false"
+      @fetchAppointments="onBooked"
+    />
   </div>
 </template>
 
@@ -109,7 +121,9 @@ const api = useBookingApi();
 const toast = useToast();
 const { confirm } = useConfirm();
 
+const { isAdmin } = useAuth();
 const customerData = ref(null);
+const showBookingModal = ref(false);
 const loading = ref(true);
 const loadError = ref("");
 const saving = ref(false);
@@ -139,12 +153,12 @@ const cancelledAppointments = computed(() =>
   (customerData.value?.appointments ?? []).filter((appointment) => appointment.cancelled),
 );
 
+/** Tatsächlich gebuchte/bezahlte Beträge (inkl. Mitarbeiterpreis, Zuschlag, Rabatt); Listenpreise nur als Fallback für Alt-Termine ohne Betrag. */
 const income = computed(() =>
-  bookedAppointments.value.reduce(
-    (total, appointment) =>
-      total + (appointment.services || []).reduce((sum, service) => sum + (service.price || 0), 0),
-    0,
-  ),
+  bookedAppointments.value.reduce((total, appointment) => {
+    if (appointment.amount != null) return total + Number(appointment.amount);
+    return total + (appointment.services || []).reduce((sum, service) => sum + (Number(service.price) || 0), 0);
+  }, 0),
 );
 
 const appointmentTitle = (appointment) =>
@@ -213,6 +227,11 @@ const handleBlockCustomer = async () => {
   } finally {
     blocking.value = false;
   }
+};
+
+const onBooked = () => {
+  showBookingModal.value = false;
+  fetchCustomer();
 };
 
 onMounted(fetchCustomer);

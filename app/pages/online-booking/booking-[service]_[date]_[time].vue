@@ -358,6 +358,8 @@ const applyVoucher = async () => {
       service_ids: serviceIds.value,
       date: date.value,
       time: time.value,
+      // Rabatt auf Basis des Mitarbeiterpreises prüfen.
+      employee_id: employeeId.value || undefined,
     });
     appliedVoucherCode.value = result.code;
     voucherCodeInput.value = result.code;
@@ -367,7 +369,11 @@ const applyVoucher = async () => {
     applyCheckoutResponse(result);
   } catch (error) {
     appliedVoucherCode.value = "";
-    voucherMessage.value = isApiError(error) ? error.message : t("bookingFlow.customer.voucherInvalid");
+    if (isApiError(error) && error.status === 429) {
+      voucherMessage.value = t("bookingFlow.customer.voucherRateLimit");
+    } else {
+      voucherMessage.value = isApiError(error) ? error.message : t("bookingFlow.customer.voucherInvalid");
+    }
     await loadCheckout();
   } finally {
     voucherApplying.value = false;

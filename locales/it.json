@@ -220,6 +220,7 @@
       "heading": "Scegli un servizio",
       "intro": "Seleziona uno o più servizi, poi continua per scegliere l'orario.",
       "withEmployee": "Prenotazione con {name} — solo i suoi servizi.",
+      "priceFrom": "da",
       "uncategorized": "Altri servizi",
       "priceHint": "I prezzi indicati si applicano agli appuntamenti tra le {early} e le {late}. Gli slot più early o più tardi possono includere un supplemento.",
       "disclaimer": "Prenotando accetti i nostri termini e condizioni e l'informativa sulla privacy. Arriva puntuale; un ritardo può abbreviare il servizio.",
@@ -314,6 +315,7 @@
       "voucherRemove": "Rimuovi voucher",
       "voucherSuccess": "Voucher «{name}» applicato",
       "voucherInvalid": "Voucher non valido o non riscattabile",
+      "voucherRateLimit": "Troppi tentativi. Attendi un minuto e riprova.",
       "voucherNeedEmail": "Inserisci prima la tua e-mail, poi applica il voucher."
     },
     "success": {
@@ -357,7 +359,8 @@
       "error": "Annullamento non riuscito.",
       "missingKey": "Il link di annullamento è mancante o non valido.",
       "invalidKey": "Questo link di annullamento non è valido o è scaduto.",
-      "alreadyCancelled": "Questo appuntamento è già stato annullato."
+      "alreadyCancelled": "Questo appuntamento è già stato annullato.",
+      "pastAppointment": "Questo appuntamento è già passato e non può più essere annullato."
     },
     "change": {
       "seoTitle": "NOIR BASEL – Sposta appuntamento",
@@ -373,6 +376,7 @@
       "loadError": "I dettagli dell'appuntamento non possono essere caricati.",
       "rescheduleError": "Spostamento non riuscito. Riprova.",
       "rateLimit": "Troppe richieste. Attendi un momento e riprova.",
+      "pastAppointment": "Questo appuntamento è già passato e non può più essere riprogrammato.",
       "backToBooking": "Nuova prenotazione",
       "successHeading": "Appuntamento spostato",
       "successIntro": "Il tuo appuntamento è stato aggiornato. Riceverai una conferma via e-mail.",

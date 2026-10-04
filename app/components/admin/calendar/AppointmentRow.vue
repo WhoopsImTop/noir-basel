@@ -79,7 +79,7 @@ const subtitle = computed(() => {
     return `Storniert am ${new Date(appointment.value.cancelled_at).toLocaleString("de-DE")}`;
   }
   const services = (appointment.value.services || []).map((service) => service.name).join(", ");
-  return services || "Keine Leistung hinterlegt";
+  return (services || "Keine Leistung hinterlegt") + entrySegmentSuffix(props.entry);
 });
 
 const employeeBadge = computed(() => {

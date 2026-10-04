@@ -1,6 +1,7 @@
 import type {
   Appointment,
   AppointmentCreatePayload,
+  AppointmentSegmentInput,
   AvailabilityDay,
   AvailabilityResponse,
   ReschedulePreviewResponse,
@@ -62,6 +63,22 @@ export interface RevenueReport {
   new_customers_this_month?: number;
   customer_growth_rate?: number;
   employee_id?: number | null;
+  net?: number;
+  cashed?: number;
+  open?: number;
+  average_ticket?: number;
+  previous_month_gross?: number;
+  previous_month_change?: number | null;
+  last_year_gross?: number;
+  last_year_change?: number | null;
+  utilization?: number | null;
+  cancellations?: number;
+  late_cancellations?: number;
+  cancellation_rate?: number;
+  unique_customers?: number;
+  returning_customer_rate?: number;
+  revenue_by_service?: Array<{ id: number; name: string; bookings: number; revenue: number }>;
+  revenue_by_employee?: Array<{ id: number | null; name: string; bookings: number; revenue: number; utilization: number | null }>;
   [key: string]: unknown;
 }
 
@@ -196,6 +213,7 @@ export const useBookingApi = () => {
     service_ids: number[];
     date: string;
     time: string;
+    employee_id?: number | null;
   }) =>
     apiRequest<VoucherValidationResult>("/v2/vouchers/validate", {
       method: "POST",
@@ -305,29 +323,47 @@ export const useBookingApi = () => {
     });
 
   const markAsPaid = (id: number | string, amount: number) =>
-    apiRequest<{ success?: boolean; message?: string }>(`/v2/appointments/hasPayed/${id}`, {
+    apiRequest<{ success?: boolean; message?: string; amount?: number }>(`/v2/appointments/hasPayed/${id}`, {
       method: "POST",
       body: { amount },
+      auth: true,
+    });
+
+  /** Nimmt «bezahlt» zurück; der Betrag wird serverseitig neu berechnet. */
+  const markAsUnpaid = (id: number | string) =>
+    apiRequest<{ success?: boolean; message?: string; amount?: number }>(`/v2/appointments/hasPayed/${id}`, {
+      method: "POST",
+      body: { paid: false },
       auth: true,
     });
 
   const createAdminAppointment = (payload: Record<string, unknown>) =>
     apiRequest<Appointment>("/v2/appointment-booking-admin", { method: "POST", body: payload, auth: true });
 
-  const getAdminTimes = (serviceIds: number[], date: string, employeeId?: number | null) => {
+  const getAdminTimes = (
+    serviceIds: number[],
+    date: string,
+    employeeId?: number | null,
+    segments?: AppointmentSegmentInput[] | null,
+  ) => {
     const params = new URLSearchParams({
       service_ids: toCsv(serviceIds),
       date,
     });
     if (employeeId) params.set("employee_id", String(employeeId));
+    if (segments?.length) params.set("segments", JSON.stringify(segments));
     return apiRequest<{ times: string[]; employees?: StaffEmployee[]; employee_id?: number; suggested_employee_id?: number }>(
       `/v2/appointment-admin-times?${params.toString()}`,
       { auth: true },
     );
   };
 
-  const getPauseTimes = (userId?: number | null) => {
-    const suffix = userId ? `?user_id=${userId}` : "";
+  const getPauseTimes = (userId?: number | null, start?: string, end?: string) => {
+    const query = new URLSearchParams();
+    if (userId) query.set("user_id", String(userId));
+    if (start) query.set("start", start);
+    if (end) query.set("end", end);
+    const suffix = query.toString() ? `?${query.toString()}` : "";
     return apiRequest<PauseTime[]>(`/pause-times${suffix}`, { auth: true });
   };
   const getPauseTime = (id: number | string) => apiRequest<PauseTime>(`/pause-times/${id}`, { auth: true });
@@ -420,8 +456,17 @@ export const useBookingApi = () => {
 
   const getRevenue = (month: number) => apiRequest<RevenueEntry[]>(`/revenue?month=${month}`, { auth: true });
 
-  const getRevenueReport = (month: number, options?: { employee_id?: number | null }) => {
+  const getRevenueReport = (
+    month: number,
+    options?: { employee_id?: number | null; year?: number; period?: "month" | "year" },
+  ) => {
     const params = new URLSearchParams({ month: String(month) });
+    if (options?.period) {
+      params.set("period", options.period);
+    }
+    if (options?.year) {
+      params.set("year", String(options.year));
+    }
     if (options?.employee_id != null) {
       params.set("employee_id", String(options.employee_id));
     }
@@ -505,6 +550,7 @@ export const useBookingApi = () => {
     updateAppointmentCalendar,
     cancelAppointmentAdmin,
     markAsPaid,
+    markAsUnpaid,
     createAdminAppointment,
     getAdminTimes,
     getPauseTimes,

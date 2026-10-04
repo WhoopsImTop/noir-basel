@@ -261,7 +261,7 @@ const events = computed<TimelineEvent[]>(() => {
         : `${appointment.customer?.name || "Kunde"}${appointment.cancelled ? " · Storniert" : ""}`,
       subtitle: pause
         ? "Blockierte Zeit"
-        : (appointment.services || []).map((service) => service.name).join(", "),
+        : (appointment.services || []).map((service) => service.name).join(", ") + entrySegmentSuffix(item.entry),
       timeLabel: `${entryStartLabel(item.entry)} – ${entryEndLabel(item.entry)}`,
       color: pause ? "#3b82f6" : employeeLaneColor(employeeId),
       cancelled: !pause && !!appointment.cancelled,

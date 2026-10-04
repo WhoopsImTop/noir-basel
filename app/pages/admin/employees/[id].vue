@@ -92,7 +92,7 @@
         <AppSection
           v-if="isAdmin && form.service_ids.length"
           title="Preise pro Leistung"
-          description="Abweichender Preis für diesen Mitarbeiter — leer lassen für den Listenpreis. Optional zeitlich befristbar."
+          description="Abweichender Preis für diesen Mitarbeiter — leer lassen für den Listenpreis. Ein Mitarbeiterpreis hat Vorrang vor Preisanpassungen der Leistung. Optional zeitlich befristbar."
         >
           <div v-for="id in form.service_ids" :key="id" class="emp__price-row">
             <div class="emp__price-head">
@@ -267,7 +267,9 @@ const serviceName = (id: number): string =>
   services.value.find((service) => service.id === id)?.name || "Leistung";
 
 const serviceBasePrice = (id: number): number => {
-  const fromEmployee = employee.value?.services?.find((service) => service.id === id)?.base_price;
+  // Listenpreis inkl. aktiver Preisanpassung – das zahlt der Kunde ohne Mitarbeiterpreis.
+  const assigned = employee.value?.services?.find((service) => service.id === id);
+  const fromEmployee = assigned?.list_price ?? assigned?.base_price;
   if (fromEmployee != null) return fromEmployee;
   return services.value.find((service) => service.id === id)?.price ?? 0;
 };

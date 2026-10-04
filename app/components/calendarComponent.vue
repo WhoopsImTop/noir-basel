@@ -147,10 +147,12 @@ const markedDates = computed(() => {
 });
 
 const dayEntries = computed(() =>
-  sortEntriesByStart([
-    ...appointments.value.filter((entry) => entry.date === selectedDate.value),
-    ...pauseTimes.value.filter((entry) => entry.date === selectedDate.value),
-  ]),
+  sortEntriesByStart(
+    expandAppointmentSegments([
+      ...appointments.value.filter((entry) => entry.date === selectedDate.value),
+      ...pauseTimes.value.filter((entry) => entry.date === selectedDate.value),
+    ]),
+  ),
 );
 
 const handleUnauthorized = async (error: unknown): Promise<boolean> => {
@@ -173,7 +175,8 @@ const load = async () => {
   try {
     const [nextAppointments, nextPauses] = await Promise.all([
       api.getBookees(start, end, { scope: effectiveScope }),
-      api.getPauseTimes(effectiveScope === "mine" && user?.id ? user.id : undefined),
+      // Nur der sichtbare Monat – wiederkehrende Pausen werden serverseitig für diesen Zeitraum aufgelöst.
+      api.getPauseTimes(effectiveScope === "mine" && user?.id ? user.id : undefined, start, end),
     ]);
     appointments.value = nextAppointments;
     pauseTimes.value = nextPauses;

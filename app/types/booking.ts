@@ -11,6 +11,9 @@ export interface StaffEmployee {
   can_cancel_appointments?: boolean;
   services?: Service[];
   business_hours?: EmployeeBusinessHour[];
+  /** Nur in Verfügbarkeits-Antworten: Gesamtpreis der gewählten Leistungen bei diesem Mitarbeiter. */
+  price_total?: number;
+  has_employee_price?: boolean;
 }
 
 export interface EmployeeBusinessHour {
@@ -28,6 +31,39 @@ export interface ServiceCategory {
   sort_order: number;
 }
 
+export interface ServiceSegment {
+  id?: number;
+  position: number;
+  duration_minutes: number;
+  is_gap: boolean;
+  label?: string | null;
+}
+
+/** Eine Phase eines Termins, wie sie beim Buchen/Bearbeiten an das Backend gesendet wird. */
+export interface AppointmentSegmentInput {
+  duration_minutes: number;
+  is_gap: boolean;
+  label?: string | null;
+  /** Zugewiesener Mitarbeiter dieser Phase; leer = Hauptmitarbeiter des Termins. */
+  employee_id?: number | null;
+}
+
+/** Phasenplan eines Termins inkl. Uhrzeiten, wie ihn das Backend für die Anzeige liefert. */
+export interface AppointmentSegmentPlanEntry extends AppointmentSegmentInput {
+  position: number;
+  effective_employee_id?: number | null;
+  employee_name?: string | null;
+  start: string;
+  end: string;
+}
+
+export interface AppointmentActiveWindow {
+  start: string;
+  end: string;
+  employee_id?: number | null;
+  employee?: StaffEmployee | null;
+}
+
 export interface Service {
   id: number;
   name: string;
@@ -39,12 +75,19 @@ export interface Service {
   old_price?: number | null;
   price_adjustments_since?: string | null;
   employees?: StaffEmployee[];
+  segments?: ServiceSegment[];
   /** Present only when nested under a StaffEmployee.services entry. */
   base_price?: number;
   employee_price?: number | null;
   employee_price_valid_from?: string | null;
   employee_price_valid_until?: string | null;
   employee_price_active?: boolean;
+  /** Listenpreis inkl. heute aktiver Preisanpassung (Mitarbeiter-Detail). */
+  list_price?: number;
+  /** Preisspanne über alle Mitarbeiter (öffentliche Leistungsliste). */
+  min_price?: number;
+  max_price?: number;
+  has_employee_prices?: boolean;
 }
 
 export interface AvailabilityDay {
@@ -64,11 +107,24 @@ export interface AvailabilityResponse {
 
 export interface CheckoutItem {
   id?: number | null;
+  /** service = Leistung, time_fee = Early Bird / Late Booker / Late Night, discount = Gutschein */
+  type?: "service" | "time_fee" | "discount";
+  fee?: "early_bird" | "late_booker" | "late_night";
   name: string;
   price: number;
   old_price?: number | null;
   price_adjustments_since?: string | null;
+  employee_price?: boolean;
   step?: number | null;
+}
+
+export interface AppointmentPricing {
+  items: CheckoutItem[];
+  subtotal: number;
+  discount: number;
+  total: number;
+  time_fee: { key: "early_bird" | "late_booker" | "late_night"; label: string; price: number } | null;
+  is_paid: boolean;
 }
 
 export interface CheckoutResponse {
@@ -161,6 +217,16 @@ export interface Appointment {
   customer?: Customer | null;
   type?: string;
   loading?: boolean;
+  /** Nur gesetzt, wenn der Termin mehrere Phasen/Lücken hat oder individuell geplant wurde. */
+  active_windows?: AppointmentActiveWindow[];
+  /** Nur in der Detailansicht (show). */
+  has_custom_segments?: boolean;
+  segment_plan?: AppointmentSegmentPlanEntry[];
+  /** Nur in der Detailansicht (show): vollständige Preisaufschlüsselung. */
+  pricing?: AppointmentPricing;
+  discount_amount?: number | null;
+  /** Client-seitig beim Aufsplitten in Kalender-Blöcke ergänzt, siehe expandAppointmentSegments(). */
+  _segment?: { index: number; count: number; end: string; isLast: boolean };
 }
 
 export interface PauseTime {

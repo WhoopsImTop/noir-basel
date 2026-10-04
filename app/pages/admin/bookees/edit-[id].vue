@@ -32,7 +32,17 @@
           :error="errors.services"
         />
 
+        <AppointmentSegmentsEditor
+          v-if="isAdmin"
+          v-model="segments"
+          :seed="segmentSeed"
+          :employees="employeeOptions"
+          :default-employee-label="mainEmployeeLabel"
+          :start-time="appointment.time"
+        />
+
         <AppField
+          v-if="segments.length === 0"
           v-model="appointment.edited_duration"
           label="Eigene Dauer"
           type="number"
@@ -76,6 +86,7 @@ const appointment = ref(null);
 const bookedServices = ref([]);
 const staffEmployees = ref([]);
 const services = ref([]);
+const segments = ref([]);
 
 const details = computed(() => appointment.value?.customer?.customer_details ?? {});
 
@@ -86,6 +97,29 @@ const serviceOptions = computed(() =>
     value: service.id,
     label: service.name,
     hint: service.step ? `${service.step} Min` : undefined,
+  })),
+);
+
+const employeeOptions = computed(() =>
+  staffEmployees.value.map((employee) => ({
+    value: employee.id,
+    label: employee.staff_name || employee.display_name || employee.name,
+  })),
+);
+
+const mainEmployeeLabel = computed(() => {
+  const main = staffEmployees.value.find((employee) => employee.id === appointment.value?.employee_id);
+  const name = main ? main.staff_name || main.display_name || main.name : "";
+  return name ? `Wie Hauptmitarbeiter (${name})` : "Wie Hauptmitarbeiter";
+});
+
+/** Ausgangspunkt beim Einschalten: der aktuelle Ablauf (Phasen der Leistung oder ein Block). */
+const segmentSeed = computed(() =>
+  (appointment.value?.segment_plan ?? []).map((entry) => ({
+    duration_minutes: entry.duration_minutes,
+    is_gap: !!entry.is_gap,
+    label: entry.label ?? "",
+    employee_id: entry.employee_id ?? null,
   })),
 );
 
@@ -127,6 +161,7 @@ const fetchAppointment = async () => {
 
     appointment.value = data;
     bookedServices.value = (data.services || []).map((service) => service.id);
+    segments.value = data.has_custom_segments ? segmentSeed.value.map((segment) => ({ ...segment })) : [];
   } catch (error) {
     loadError.value = error instanceof Error ? error.message : "Buchung konnte nicht geladen werden.";
   } finally {
@@ -140,6 +175,13 @@ const validate = () => {
   if (!appointment.value.time) next.time = "Uhrzeit fehlt.";
   if (bookedServices.value.length === 0) next.services = "Mindestens eine Leistung wählen.";
   if (!appointment.value.customer?.name?.trim()) next.name = "Name fehlt.";
+  if (segments.value.length > 0) {
+    if (segments.value.some((segment) => !(Number(segment.duration_minutes) > 0))) {
+      next.services = "Jede Phase braucht eine Dauer grösser als 0.";
+    } else if (segments.value.every((segment) => segment.is_gap)) {
+      next.services = "Mindestens eine Phase muss aktiv sein.";
+    }
+  }
   errors.value = next;
   return Object.keys(next).length === 0;
 };
@@ -165,6 +207,17 @@ const save = async () => {
       birthday: details.value.birthday,
       user_id: appointment.value.user_id,
       employee_id: appointment.value.employee_id,
+      // Leeres Array = individuelle Phasen entfernen (zurück zu den Phasen der Leistung).
+      ...(isAdmin.value
+        ? {
+            segments: segments.value.map((segment) => ({
+              duration_minutes: Number(segment.duration_minutes),
+              is_gap: !!segment.is_gap,
+              label: segment.label?.trim() || null,
+              employee_id: segment.is_gap ? null : segment.employee_id || null,
+            })),
+          }
+        : {}),
     });
     toast.success("Buchung wurde geändert.");
     await router.push(`/admin/bookees/${appointment.value.id}`);

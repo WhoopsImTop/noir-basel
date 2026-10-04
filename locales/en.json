@@ -220,6 +220,7 @@
       "heading": "Choose a service",
       "intro": "Select one or more services, then continue to choose a time.",
       "withEmployee": "Booking with {name} — only this stylist's services.",
+      "priceFrom": "from",
       "uncategorized": "Other services",
       "priceHint": "Listed prices apply to appointments between {early} and {late}. Earlier or later slots may include a surcharge.",
       "disclaimer": "By booking you accept our terms and privacy policy. Please arrive on time; late arrival may shorten the service.",
@@ -314,6 +315,7 @@
       "voucherRemove": "Remove voucher",
       "voucherSuccess": "Voucher «{name}» applied",
       "voucherInvalid": "Voucher invalid or not redeemable",
+      "voucherRateLimit": "Too many attempts. Please wait a minute and try again.",
       "voucherNeedEmail": "Please enter your email first, then apply the voucher."
     },
     "success": {
@@ -357,7 +359,8 @@
       "error": "Cancellation failed.",
       "missingKey": "The cancellation link is missing or invalid.",
       "invalidKey": "This cancellation link is invalid or has expired.",
-      "alreadyCancelled": "This appointment has already been cancelled."
+      "alreadyCancelled": "This appointment has already been cancelled.",
+      "pastAppointment": "This appointment is in the past and can no longer be cancelled."
     },
     "change": {
       "seoTitle": "NOIR BASEL – Reschedule appointment",
@@ -373,6 +376,7 @@
       "loadError": "Appointment details could not be loaded.",
       "rescheduleError": "Rescheduling failed. Please try again.",
       "rateLimit": "Too many requests. Please wait a moment and try again.",
+      "pastAppointment": "This appointment is in the past and can no longer be rescheduled.",
       "backToBooking": "New booking",
       "successHeading": "Appointment rescheduled",
       "successIntro": "Your appointment has been updated. You will receive a confirmation by email.",

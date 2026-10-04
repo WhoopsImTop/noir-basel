@@ -36,6 +36,7 @@
             { value: '', label: 'Nein' },
             { value: 'daily', label: 'Täglich' },
             { value: 'weekly', label: 'Wöchentlich' },
+            { value: 'monthly', label: 'Monatlich' },
           ]"
         />
         <AppField
@@ -43,7 +44,11 @@
           v-model="pause.recurring_end_date"
           label="Ende der Wiederholung"
           type="date"
+          :error="errors.recurring_end_date"
         />
+        <p v-if="isSeries" class="pause__note">
+          Änderungen gelten für alle Termine dieser Serie.
+        </p>
       </AppSection>
 
       <div class="pause__actions">
@@ -72,12 +77,15 @@ const staffEmployees = ref([]);
 
 /** Wiederkehrende Pausen kommen als `<id>-<instanz>` aus dem Kalender. */
 const pauseId = computed(() => String(route.params.id).split("-")[0]);
+const isSeries = computed(() => !!pause.value?.recurring_type);
 
 const fetchStaff = async () => {
   if (!isAdmin.value) return;
   try {
     const employees = await api.getEmployees();
-    staffEmployees.value = Array.isArray(employees) ? employees : [];
+    staffEmployees.value = (Array.isArray(employees) ? employees : []).filter(
+      (employee) => employee.is_active !== false || employee.id === pause.value?.user_id,
+    );
   } catch {
     staffEmployees.value = [];
   }
@@ -117,6 +125,13 @@ const validate = () => {
   ) {
     next.end_time = "Endzeit muss nach der Startzeit liegen.";
   }
+  if (
+    pause.value.recurring_type &&
+    pause.value.recurring_end_date &&
+    pause.value.recurring_end_date < pause.value.date
+  ) {
+    next.recurring_end_date = "Ende liegt vor dem Startdatum.";
+  }
   errors.value = next;
   return Object.keys(next).length === 0;
 };
@@ -144,9 +159,10 @@ const save = async () => {
   if (pause.value.recurring_type) {
     postBody.recurring_type = pause.value.recurring_type;
     postBody.recurring_day = new Date(pause.value.date).getUTCDay();
-  }
-  if (pause.value.recurring_end_date) {
-    postBody.recurring_end_date = pause.value.recurring_end_date;
+    postBody.recurring_end_date = pause.value.recurring_end_date || null;
+  } else {
+    // Explizit null senden, sonst bleibt eine bestehende Wiederholung erhalten.
+    postBody.recurring_type = null;
   }
 
   saving.value = true;
@@ -182,7 +198,9 @@ const removePause = async () => {
 };
 
 onMounted(async () => {
-  await Promise.all([fetchStaff(), fetchPause()]);
+  // Erst die Pause, damit ein ggf. deaktivierter zugewiesener Mitarbeiter in der Auswahl bleibt.
+  await fetchPause();
+  await fetchStaff();
 });
 </script>
 
@@ -197,6 +215,11 @@ onMounted(async () => {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.625rem;
+}
+
+.pause__note {
+  font-size: 0.75rem;
+  color: #737373;
 }
 
 .pause__actions {

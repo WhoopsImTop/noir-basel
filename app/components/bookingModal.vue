@@ -34,11 +34,14 @@
 
     <!-- Pause -->
     <div v-else-if="appointmentType === 'pause'" class="bm__form">
-      <AppSelect
+      <MultiSelectSheet
         v-if="isAdmin && pauseStaffEmployees.length > 0"
-        v-model="pauseUserId"
+        v-model="pauseUserIds"
         label="Mitarbeiter"
-        numeric
+        placeholder="Mitarbeiter wählen"
+        select-all
+        hint="Admins können die Pause für mehrere oder alle Mitarbeiter gleichzeitig eintragen."
+        :error="errors.pauseUserIds"
         :options="pauseStaffEmployees.map((employee) => ({ value: employee.id, label: employeeName(employee) }))"
       />
 
@@ -70,6 +73,7 @@
           { value: '', label: 'Nein' },
           { value: 'daily', label: 'Täglich' },
           { value: 'weekly', label: 'Wöchentlich' },
+          { value: 'monthly', label: 'Monatlich' },
         ]"
       />
 
@@ -108,6 +112,17 @@
         placeholder="Leistungen wählen"
         :options="serviceOptions"
         :error="errors.services"
+      />
+
+      <AppointmentSegmentsEditor
+        v-if="appointmentBooking.service_ids.length > 0"
+        v-model="customSegments"
+        :seed="segmentSeed"
+        :employees="employeeOptions"
+        :default-employee-label="mainEmployeeLabel"
+        :start-time="appointmentBooking.time"
+        switch-label="Phasen &amp; Pausen festlegen"
+        switch-hint="z. B. Färben oder Dauerwelle: Einwirkzeit, Pause und Auswaschen selbst planen – einzelne Phasen können anderen Mitarbeitern zugewiesen werden."
       />
 
       <SegmentedControl
@@ -251,6 +266,7 @@
       </AppSection>
 
       <AppField
+        v-if="customSegments.length === 0"
         v-model="appointmentBooking.edited_duration"
         label="Eigene Dauer"
         type="number"
@@ -279,6 +295,16 @@ const props = defineProps({
   pauseOnly: {
     type: Boolean,
     default: false,
+  },
+  /** Öffnet direkt das Termin-Formular (statt der Auswahl Pause/Termin). */
+  startWithAppointment: {
+    type: Boolean,
+    default: false,
+  },
+  /** Bestandskunde, für den der Termin gebucht wird (z. B. aus der Kundenansicht). */
+  customer: {
+    type: Object,
+    default: null,
   },
 });
 
@@ -346,13 +372,13 @@ const preselectedDate = toLocalIsoDate(calendarStore.currentDate) ?? defaultBook
 const date = ref(preselectedDate);
 const startTime = ref(formatTime(currentRoundedTime));
 const endTime = ref(formatTime(currentRoundedTime));
-const appointmentType = ref(props.pauseOnly ? "pause" : "");
+const appointmentType = ref(props.pauseOnly ? "pause" : props.startWithAppointment ? "termin" : "");
 const services = ref([]);
 const pauseName = ref("");
 const recurring_type = ref("");
 const recurring_end_date = ref("");
 const pauseStaffEmployees = ref([]);
-const pauseUserId = ref(user.value?.id ?? null);
+const pauseUserIds = ref(user.value?.id ? [user.value.id] : []);
 
 const searchQuery = ref("");
 const searchResults = ref([]);
@@ -372,6 +398,7 @@ const appointmentBooking = ref({
 });
 
 const availableTimes = ref([]);
+const customSegments = ref([]);
 const staffEmployees = ref([]);
 const suggestedEmployeeId = ref(null);
 const createForOwnCustomer = ref(true);
@@ -415,6 +442,46 @@ const serviceOptions = computed(() =>
     trailing: formatChf(service.price),
   })),
 );
+
+const employeeOptions = computed(() =>
+  staffEmployees.value.map((employee) => ({ value: employee.id, label: employeeName(employee) })),
+);
+
+const mainEmployeeLabel = computed(() => {
+  const main = staffEmployees.value.find((employee) => employee.id === appointmentBooking.value.employee_id);
+  return main ? `Wie Hauptmitarbeiter (${employeeName(main)})` : "Wie Hauptmitarbeiter";
+});
+
+const selectedServices = computed(() =>
+  services.value.filter((service) =>
+    appointmentBooking.value.service_ids.some((id) => Number(id) === service.id),
+  ),
+);
+
+/** Vorschlag für die Phasen: die der Leistung (falls genau eine gewählt), sonst ein Block. */
+const segmentSeed = computed(() => {
+  const only = selectedServices.value.length === 1 ? selectedServices.value[0] : null;
+  if (only?.segments?.length) {
+    return [...only.segments]
+      .sort((a, b) => a.position - b.position)
+      .map((segment) => ({
+        duration_minutes: segment.duration_minutes,
+        is_gap: !!segment.is_gap,
+        label: segment.label ?? "",
+        employee_id: null,
+      }));
+  }
+  const total = selectedServices.value.reduce((sum, service) => sum + (service.step || 0), 0);
+  return [{ duration_minutes: total || 30, is_gap: false, label: "", employee_id: null }];
+});
+
+const segmentPayload = () =>
+  customSegments.value.map((segment) => ({
+    duration_minutes: Number(segment.duration_minutes),
+    is_gap: !!segment.is_gap,
+    label: segment.label?.trim() || null,
+    employee_id: segment.is_gap ? null : segment.employee_id || null,
+  }));
 
 const showCheckout = computed(
   () =>
@@ -501,6 +568,8 @@ const applyAdminVoucher = async () => {
       service_ids: ids.map(Number),
       date: appointmentBooking.value.date,
       time: appointmentBooking.value.time,
+      // Rabatt auf Basis des Mitarbeiterpreises prüfen (nicht des Listenpreises).
+      employee_id: appointmentBooking.value.employee_id || undefined,
     });
     appliedVoucherCode.value = result.code;
     voucherCodeInput.value = result.code;
@@ -567,6 +636,9 @@ const validatePause = () => {
   if (startTime.value && endTime.value && endTime.value <= startTime.value) {
     next.endTime = "Endzeit muss nach der Startzeit liegen.";
   }
+  if (isAdmin.value && pauseUserIds.value.length === 0) {
+    next.pauseUserIds = "Mindestens einen Mitarbeiter wählen.";
+  }
   errors.value = next;
   return Object.keys(next).length === 0;
 };
@@ -578,6 +650,14 @@ const validateAppointment = () => {
   }
   if (!appointmentBooking.value.date) next.date = "Datum fehlt.";
   if (!appointmentBooking.value.time) next.time = "Uhrzeit fehlt.";
+
+  if (customSegments.value.length > 0) {
+    const invalid = customSegments.value.some((segment) => !(Number(segment.duration_minutes) > 0));
+    if (invalid) next.services = "Jede Phase braucht eine Dauer grösser als 0.";
+    else if (customSegments.value.every((segment) => segment.is_gap)) {
+      next.services = "Mindestens eine Phase muss aktiv sein.";
+    }
+  }
 
   if (createForOwnCustomer.value) {
     if (!appointmentBooking.value.name?.trim()) next.name = "Name fehlt.";
@@ -602,9 +682,9 @@ const saveFreeTime = async () => {
     duration: (end - start) / 60000,
     name: pauseName.value?.trim() || "Pause",
     customer_id: null,
-    user_id: isAdmin.value
-      ? pauseUserId.value ?? user.value?.id ?? undefined
-      : user.value?.id ?? undefined,
+    ...(isAdmin.value
+      ? { user_ids: pauseUserIds.value.length ? pauseUserIds.value : (user.value?.id ? [user.value.id] : []) }
+      : { user_id: user.value?.id ?? undefined }),
   };
 
   if (recurring_type.value) {
@@ -635,6 +715,10 @@ const bookAnAppointment = async () => {
   }
   if (!payload.employee_id) {
     payload.employee_id = user.value?.id || undefined;
+  }
+  if (customSegments.value.length > 0) {
+    payload.segments = segmentPayload();
+    delete payload.edited_duration;
   }
 
   try {
@@ -680,13 +764,15 @@ const fetchServices = async () => {
 const fetchPauseStaff = async () => {
   try {
     const employees = await api.getEmployees();
-    const list = Array.isArray(employees) ? employees : [];
+    // Deaktivierte Mitarbeiter können weder Pausen noch Termine bekommen.
+    const list = (Array.isArray(employees) ? employees : []).filter((employee) => employee.is_active !== false);
     staffEmployees.value = list;
 
     if (isAdmin.value) {
       pauseStaffEmployees.value = list;
-      if (pauseUserId.value == null || !list.some((employee) => employee.id === pauseUserId.value)) {
-        pauseUserId.value = user.value?.id ?? list[0]?.id ?? null;
+      const stillValid = pauseUserIds.value.every((id) => list.some((employee) => employee.id === id));
+      if (pauseUserIds.value.length === 0 || !stillValid) {
+        pauseUserIds.value = user.value?.id ? [user.value.id] : (list[0]?.id ? [list[0].id] : []);
       }
     }
 
@@ -713,6 +799,7 @@ const getAvailableTimes = async () => {
       appointmentBooking.value.service_ids,
       appointmentBooking.value.date,
       appointmentBooking.value.employee_id,
+      customSegments.value.length > 0 ? segmentPayload() : null,
     );
     const payload = Array.isArray(times) ? { times } : times ?? {};
     availableTimes.value = payload.times ?? [];
@@ -751,8 +838,19 @@ watch(
     appointmentBooking.value.date,
     appointmentBooking.value.employee_id,
     appointmentBooking.value.service_ids,
+    customSegments.value,
   ],
   () => getAvailableTimes(),
+  { deep: true },
+);
+
+// Wechseln die Leistungen, passen sich die Phasen dem neuen Vorschlag an.
+watch(
+  () => appointmentBooking.value.service_ids,
+  (ids) => {
+    if (customSegments.value.length === 0) return;
+    customSegments.value = ids.length === 0 ? [] : segmentSeed.value.map((segment) => ({ ...segment }));
+  },
   { deep: true },
 );
 
@@ -769,6 +867,11 @@ watch(
 onMounted(() => {
   fetchServices();
   fetchPauseStaff();
+
+  if (props.customer?.id) {
+    createForOwnCustomer.value = false;
+    selectCustomer(props.customer);
+  }
 });
 
 const closeModal = () => {

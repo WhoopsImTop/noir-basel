@@ -16,6 +16,8 @@
             min="0"
             step="5"
             required
+            :disabled="formSegments.length > 0"
+            :hint="formSegments.length > 0 ? 'Wird aus den Phasen berechnet.' : undefined"
             :error="errors.step"
           />
           <AppField
@@ -37,6 +39,8 @@
           placeholder="Keine Kategorie"
           :options="categories.map((category) => ({ value: category.id, label: category.name }))"
         />
+
+        <ServiceSegmentsEditor v-model="formSegments" :fallback-duration="form.step" />
       </AppSection>
 
       <div class="form__actions">
@@ -67,12 +71,26 @@ const form = ref({
   price: 0,
   category_id: null,
 });
+const formSegments = ref([]);
+
+watch(
+  formSegments,
+  (segments) => {
+    if (segments.length > 0) {
+      form.value.step = segments.reduce((sum, segment) => sum + Number(segment.duration_minutes || 0), 0);
+    }
+  },
+  { deep: true },
+);
 
 const validate = () => {
   const next = {};
   if (!form.value.name.trim()) next.name = "Name fehlt.";
   if (!(Number(form.value.step) > 0)) next.step = "Dauer muss grösser als 0 sein.";
   if (!(Number(form.value.price) >= 0)) next.price = "Preis darf nicht negativ sein.";
+  if (formSegments.value.some((segment) => !(Number(segment.duration_minutes) > 0))) {
+    next.step = "Alle Phasen brauchen eine Dauer grösser als 0.";
+  }
   errors.value = next;
   return Object.keys(next).length === 0;
 };
@@ -91,6 +109,11 @@ const saveService = async () => {
       step: Number(form.value.step),
       price: Number(form.value.price),
       category_id: form.value.category_id || null,
+      segments: formSegments.value.map((segment) => ({
+        duration_minutes: Number(segment.duration_minutes),
+        is_gap: !!segment.is_gap,
+        label: segment.label?.trim() || null,
+      })),
     });
     toast.success("Leistung wurde erstellt.");
     await router.push("/admin/services");

@@ -18,7 +18,13 @@
         @change="onChange"
       >
         <option v-if="placeholder" value="" :disabled="required">{{ placeholder }}</option>
-        <option v-for="option in options" :key="String(option.value)" :value="String(option.value)">
+        <!-- `selected` zusätzlich setzen: nach SSR-Hydration übernimmt das <select> den value nicht. -->
+        <option
+          v-for="option in options"
+          :key="String(option.value)"
+          :value="String(option.value)"
+          :selected="modelValue != null && String(option.value) === String(modelValue)"
+        >
           {{ option.label }}
         </option>
       </select>

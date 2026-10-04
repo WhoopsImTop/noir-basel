@@ -38,6 +38,16 @@
           </AppButton>
         </div>
 
+        <AppButton
+          v-if="isAdmin && appointment.customer?.id"
+          variant="secondary"
+          block
+          @click="showBookingModal = true"
+        >
+          <template #icon><span class="detail__btn-icon"><AppIcon name="calendar-plus" /></span></template>
+          Neuen Termin für diesen Kunden buchen
+        </AppButton>
+
         <dl class="detail__list">
           <div v-if="details.notes">
             <dt>Notiz</dt>
@@ -82,19 +92,65 @@
         </dl>
       </AppSection>
 
-      <AppSection title="Leistungen">
+      <AppSection v-if="segmentPlan.length > 1" title="Ablauf">
+        <ul class="detail__plan">
+          <li
+            v-for="entry in segmentPlan"
+            :key="entry.position"
+            class="detail__plan-row"
+            :class="{ 'detail__plan-row--gap': entry.is_gap }"
+          >
+            <span class="detail__plan-time">{{ entry.start }} – {{ entry.end }}</span>
+            <span class="detail__plan-name">
+              {{ entry.label || (entry.is_gap ? "Pause" : `Phase ${entry.position + 1}`) }}
+            </span>
+            <span class="detail__plan-who">
+              {{ entry.is_gap ? "niemand gebunden" : entry.employee_name || employeeName || "—" }}
+            </span>
+          </li>
+        </ul>
+        <p v-if="canShowEdit" class="detail__note">
+          Phasen und zuständige Mitarbeiter lassen sich über «Buchung bearbeiten» ändern.
+        </p>
+      </AppSection>
+
+      <AppSection title="Preis">
         <ul class="detail__services">
-          <li v-for="service in appointment.services || []" :key="service.id">
-            <span>{{ service.name }}</span>
-            <span>{{ service.price }} CHF</span>
+          <li
+            v-for="(item, index) in pricingItems"
+            :key="`${item.type}-${item.id ?? index}`"
+            :class="{ 'detail__line--fee': item.type === 'time_fee', 'detail__line--discount': item.type === 'discount' }"
+          >
+            <span>
+              {{ item.name }}
+              <span v-if="item.employee_price" class="detail__tag">Mitarbeiterpreis</span>
+            </span>
+            <span>{{ formatLinePrice(item) }}</span>
           </li>
         </ul>
 
         <div class="detail__total">
-          <span>Gesamtpreis beim Buchen</span>
-          <span>{{ appointment.amount ?? "—" }} CHF</span>
+          <span>Total</span>
+          <span>{{ formatChf(totalPrice) }}</span>
         </div>
-        <p class="detail__note">Buchungen vor einer Preisanpassung behalten ihren alten Preis.</p>
+
+        <p class="detail__note">
+          <template v-if="appointment.pricing?.time_fee">
+            Zeitzuschlag: {{ appointment.pricing.time_fee.label }}.
+          </template>
+          <template v-if="appointment.isPayed">Als bezahlt markiert ({{ formatChf(appointment.amount) }}).</template>
+          <template v-else>Noch nicht bezahlt.</template>
+        </p>
+
+        <AppButton
+          v-if="isAdmin && appointment.isPayed"
+          variant="ghost"
+          size="sm"
+          :loading="unpaying"
+          @click="revertPayment"
+        >
+          Zahlung zurücknehmen
+        </AppButton>
       </AppSection>
 
       <AppButton
@@ -107,6 +163,14 @@
         Termin stornieren
       </AppButton>
     </div>
+
+    <BookingModal
+      v-if="showBookingModal && appointment?.customer?.id"
+      start-with-appointment
+      :customer="appointment.customer"
+      @closeModal="showBookingModal = false"
+      @fetchAppointments="onBooked"
+    />
   </div>
 </template>
 
@@ -122,6 +186,7 @@ const loading = ref(true);
 const loadError = ref("");
 const cancelling = ref(false);
 const appointment = ref(null);
+const showBookingModal = ref(false);
 
 const details = computed(() => appointment.value?.customer?.customer_details ?? {});
 const phone = computed(() => details.value.phone || "");
@@ -149,9 +214,65 @@ const employeeName = computed(() => {
   return employee.display_name || employee.staff_name || employee.name || "";
 });
 
-const baseDuration = computed(() =>
-  (appointment.value?.services || []).reduce((total, service) => total + (service.step || 0), 0),
+const segmentPlan = computed(() => appointment.value?.segment_plan ?? []);
+
+/** Aufschlüsselung vom Server (Leistungen inkl. Mitarbeiterpreis, Zeitzuschlag, Gutschein). */
+const pricingItems = computed(() => {
+  const items = appointment.value?.pricing?.items;
+  if (items?.length) return items;
+  return (appointment.value?.services || []).map((service) => ({ ...service, type: "service" }));
+});
+
+const totalPrice = computed(
+  () =>
+    appointment.value?.pricing?.total ??
+    appointment.value?.amount ??
+    pricingItems.value.reduce((sum, item) => sum + (Number(item.price) || 0), 0),
 );
+
+const formatChf = (value) =>
+  new Intl.NumberFormat("de-CH", { style: "currency", currency: "CHF", maximumFractionDigits: 2 }).format(
+    Number(value) || 0,
+  );
+
+const formatLinePrice = (item) => {
+  if (item.type === "discount") return `−${formatChf(Math.abs(item.price))}`;
+  if (item.type === "time_fee") return `+${formatChf(item.price)}`;
+  return formatChf(item.price);
+};
+
+const unpaying = ref(false);
+
+const revertPayment = async () => {
+  const ok = await confirm({
+    title: "Zahlung zurücknehmen?",
+    body: "Der Termin gilt danach wieder als offen, der Preis wird neu berechnet.",
+    confirmLabel: "Zurücknehmen",
+  });
+  if (!ok) return;
+
+  unpaying.value = true;
+  try {
+    await api.markAsUnpaid(appointment.value.id);
+    toast.success("Zahlung wurde zurückgenommen.");
+    await fetchAppointment();
+  } catch (error) {
+    toast.fromError(error, "Zahlung konnte nicht zurückgenommen werden.");
+  } finally {
+    unpaying.value = false;
+  }
+};
+
+const baseDuration = computed(() => {
+  if (appointment.value?.has_custom_segments) {
+    return segmentPlan.value.reduce((total, entry) => total + (entry.duration_minutes || 0), 0);
+  }
+  return (appointment.value?.services || []).reduce((total, service) => total + (service.step || 0), 0);
+});
+
+const onBooked = () => {
+  showBookingModal.value = false;
+};
 
 const isOwnAppointment = computed(() => {
   const me = getUser();
@@ -278,6 +399,25 @@ fetchAppointment();
   color: #e5e5e5;
 }
 
+.detail__line--fee {
+  color: #d6b98c !important;
+}
+
+.detail__line--discount {
+  color: #86efac !important;
+}
+
+.detail__tag {
+  margin-left: 0.375rem;
+  padding: 0.0625rem 0.375rem;
+  border: 1px solid var(--admin-border, #404040);
+  border-radius: 999px;
+  font-size: 0.625rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #a3a3a3;
+}
+
 .detail__total {
   display: flex;
   justify-content: space-between;
@@ -292,6 +432,37 @@ fetchAppointment();
 .detail__note {
   font-size: 0.75rem;
   color: #737373;
+}
+
+.detail__plan {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.detail__plan-row {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.125rem 0.75rem;
+  padding-left: 0.625rem;
+  border-left: 3px solid var(--admin-gold, #8f6c3f);
+  font-size: 0.875rem;
+  color: #e5e5e5;
+}
+
+.detail__plan-row--gap {
+  border-left-color: #3b82f6;
+  color: #a3a3a3;
+}
+
+.detail__plan-time {
+  font-variant-numeric: tabular-nums;
+}
+
+.detail__plan-who {
+  grid-column: 2;
+  font-size: 0.75rem;
+  color: #8f8f8f;
 }
 </style>
 

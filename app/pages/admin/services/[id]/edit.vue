@@ -17,6 +17,8 @@
               min="0"
               step="5"
               required
+              :disabled="serviceSegments.length > 0"
+              :hint="serviceSegments.length > 0 ? 'Wird aus den Phasen berechnet.' : undefined"
               :error="errors.step"
             />
             <AppField
@@ -30,6 +32,8 @@
               :error="errors.price"
             />
           </div>
+
+          <ServiceSegmentsEditor v-model="serviceSegments" :fallback-duration="serviceData.step" />
 
           <p v-if="activeSalePreview" class="edit__sale">
             Aktuell auf der Website:
@@ -154,6 +158,17 @@ const priceAdjustment = ref({ start: "", end: "", price: 0 });
 const allPriceAdjustments = ref([]);
 const employees = ref([]);
 const selectedEmployeeIds = ref([]);
+const serviceSegments = ref([]);
+
+watch(
+  serviceSegments,
+  (segments) => {
+    if (segments.length > 0) {
+      serviceData.value.step = segments.reduce((sum, segment) => sum + Number(segment.duration_minutes || 0), 0);
+    }
+  },
+  { deep: true },
+);
 
 const today = toIsoDate(new Date());
 
@@ -169,6 +184,10 @@ const activeSalePreview = computed(() => {
 const fetchService = async () => {
   serviceData.value = await api.getService(route.params.id);
   selectedEmployeeIds.value = (serviceData.value.employees || []).map((employee) => employee.id);
+  serviceSegments.value = (serviceData.value.segments || [])
+    .slice()
+    .sort((a, b) => a.position - b.position)
+    .map((segment) => ({ duration_minutes: segment.duration_minutes, is_gap: segment.is_gap, label: segment.label ?? "" }));
 };
 
 const loadEmployees = async () => {
@@ -201,6 +220,9 @@ const updateService = async () => {
   if (!serviceData.value.name?.trim()) next.name = "Name fehlt.";
   if (!(Number(serviceData.value.step) > 0)) next.step = "Dauer muss grösser als 0 sein.";
   if (!(Number(serviceData.value.price) >= 0)) next.price = "Preis darf nicht negativ sein.";
+  if (serviceSegments.value.some((segment) => !(Number(segment.duration_minutes) > 0))) {
+    next.step = "Alle Phasen brauchen eine Dauer grösser als 0.";
+  }
   errors.value = next;
   if (Object.keys(next).length > 0) {
     toast.error("Bitte die markierten Felder prüfen.", "Angaben fehlen");
@@ -215,6 +237,11 @@ const updateService = async () => {
       step: Number(serviceData.value.step),
       price: Number(serviceData.value.price),
       category_id: serviceData.value.category_id || null,
+      segments: serviceSegments.value.map((segment) => ({
+        duration_minutes: Number(segment.duration_minutes),
+        is_gap: !!segment.is_gap,
+        label: segment.label?.trim() || null,
+      })),
     });
     await api.syncServiceEmployees(route.params.id, selectedEmployeeIds.value);
     await fetchService();

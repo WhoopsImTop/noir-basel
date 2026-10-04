@@ -111,6 +111,9 @@ const mapCancelError = (error: unknown) => {
   if (error.status === 409 && message.includes("already been cancelled")) {
     return t("bookingFlow.cancellation.alreadyCancelled");
   }
+  if (error.status === 409 && message.includes("in the past")) {
+    return t("bookingFlow.cancellation.pastAppointment");
+  }
   if (isApiError(error) && error.message.trim()) return error.message;
   return t("bookingFlow.cancellation.error");
 };

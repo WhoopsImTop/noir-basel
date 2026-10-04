@@ -42,7 +42,8 @@
       </div>
 
       <template #footer>
-        <AppButton variant="ghost" @click="clearAll">Leeren</AppButton>
+        <AppButton v-if="selectAll && !allSelected" variant="ghost" @click="selectAllOptions">Alle auswählen</AppButton>
+        <AppButton v-else variant="ghost" @click="clearAll">Leeren</AppButton>
         <AppButton variant="primary" @click="open = false">Fertig</AppButton>
       </template>
     </AppSheet>
@@ -68,6 +69,8 @@ const props = withDefaults(
     disabled?: boolean;
     searchable?: boolean;
     searchPlaceholder?: string;
+    /** Zeigt «Alle auswählen» im Footer. */
+    selectAll?: boolean;
   }>(),
   {
     placeholder: "Nichts ausgewählt",
@@ -76,6 +79,7 @@ const props = withDefaults(
     disabled: false,
     searchable: true,
     searchPlaceholder: "Suchen…",
+    selectAll: false,
   },
 );
 
@@ -98,6 +102,7 @@ const selectedLabels = computed(() =>
 const summary = computed(() => {
   const labels = selectedLabels.value;
   if (labels.length === 0) return props.placeholder;
+  if (props.selectAll && allSelected.value && labels.length > 2) return `Alle (${labels.length})`;
   if (labels.length <= 2) return labels.join(", ");
   return `${labels.slice(0, 2).join(", ")} +${labels.length - 2}`;
 });
@@ -120,6 +125,12 @@ const toggle = (value: string | number) => {
 };
 
 const clearAll = () => emit("update:modelValue", []);
+
+const allSelected = computed(
+  () => props.options.length > 0 && props.options.every((option) => isSelected(option.value)),
+);
+
+const selectAllOptions = () => emit("update:modelValue", props.options.map((option) => option.value));
 </script>
 
 <style scoped>

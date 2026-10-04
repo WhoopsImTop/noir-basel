@@ -220,6 +220,7 @@
       "heading": "Choisir une prestation",
       "intro": "Sélectionnez une ou plusieurs prestations, puis continuez pour choisir un horaire.",
       "withEmployee": "Réservation avec {name} — uniquement ses prestations.",
+      "priceFrom": "dès",
       "uncategorized": "Autres prestations",
       "priceHint": "Les prix indiqués s'appliquent aux rendez-vous entre {early} et {late}. Les créneaux plus tôt ou plus tard peuvent inclure un supplément.",
       "disclaimer": "En réservant, vous acceptez nos conditions générales et notre politique de confidentialité. Veuillez arriver à l'heure ; un retard peut raccourcir la prestation.",
@@ -314,6 +315,7 @@
       "voucherRemove": "Retirer le code promo",
       "voucherSuccess": "Code promo « {name} » appliqué",
       "voucherInvalid": "Code promo invalide ou non utilisable",
+      "voucherRateLimit": "Trop de tentatives. Veuillez patienter une minute et réessayer.",
       "voucherNeedEmail": "Veuillez d'abord saisir votre e-mail, puis appliquer le code promo."
     },
     "success": {
@@ -357,7 +359,8 @@
       "error": "L'annulation a échoué.",
       "missingKey": "Le lien d'annulation est manquant ou invalide.",
       "invalidKey": "Ce lien d'annulation est invalide ou a expiré.",
-      "alreadyCancelled": "Ce rendez-vous a déjà été annulé."
+      "alreadyCancelled": "Ce rendez-vous a déjà été annulé.",
+      "pastAppointment": "Ce rendez-vous est passé et ne peut plus être annulé."
     },
     "change": {
       "seoTitle": "NOIR BASEL – Reporter un rendez-vous",
@@ -373,6 +376,7 @@
       "loadError": "Les détails du rendez-vous n'ont pas pu être chargés.",
       "rescheduleError": "Le report a échoué. Veuillez réessayer.",
       "rateLimit": "Trop de requêtes. Veuillez patienter un instant et réessayer.",
+      "pastAppointment": "Ce rendez-vous est passé et ne peut plus être reprogrammé.",
       "backToBooking": "Nouvelle réservation",
       "successHeading": "Rendez-vous reporté",
       "successIntro": "Votre rendez-vous a été mis à jour. Vous recevrez une confirmation par e-mail.",

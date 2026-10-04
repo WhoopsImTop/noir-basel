@@ -220,6 +220,7 @@
       "heading": "Service wählen",
       "intro": "Wählen Sie eine oder mehrere Leistungen und fahren Sie mit der Terminwahl fort.",
       "withEmployee": "Buchung bei {name} — nur Leistungen dieses Mitarbeiters.",
+      "priceFrom": "ab",
       "uncategorized": "Weitere Leistungen",
       "priceHint": "Die angegebenen Preise gelten für Termine zwischen {early} und {late} Uhr. Termine davor und danach können mit einem Aufschlag berechnet werden.",
       "disclaimer": "Mit der Buchung akzeptieren Sie unsere AGB und die Datenschutzerklärung. Bitte erscheinen Sie pünktlich; bei Verspätung kann die Dienstleistung verkürzt werden.",
@@ -314,6 +315,7 @@
       "voucherRemove": "Gutschein entfernen",
       "voucherSuccess": "Gutschein «{name}» angewendet",
       "voucherInvalid": "Gutschein ungültig oder nicht einlösbar",
+      "voucherRateLimit": "Zu viele Versuche. Bitte warten Sie eine Minute und versuchen Sie es erneut.",
       "voucherNeedEmail": "Bitte zuerst Ihre E-Mail eingeben, dann den Gutschein einlösen."
     },
     "success": {
@@ -357,7 +359,8 @@
       "error": "Storno fehlgeschlagen.",
       "missingKey": "Der Stornierungslink fehlt oder ist ungültig.",
       "invalidKey": "Dieser Stornierungslink ist ungültig oder abgelaufen.",
-      "alreadyCancelled": "Dieser Termin wurde bereits storniert."
+      "alreadyCancelled": "Dieser Termin wurde bereits storniert.",
+      "pastAppointment": "Dieser Termin liegt in der Vergangenheit und kann nicht mehr storniert werden."
     },
     "change": {
       "seoTitle": "NOIR BASEL – Termin verschieben",
@@ -373,6 +376,7 @@
       "loadError": "Termindaten konnten nicht geladen werden.",
       "rescheduleError": "Umbuchung fehlgeschlagen. Bitte erneut versuchen.",
       "rateLimit": "Zu viele Anfragen. Bitte kurz warten und erneut versuchen.",
+      "pastAppointment": "Dieser Termin liegt in der Vergangenheit und kann nicht mehr umgebucht werden.",
       "backToBooking": "Neue Buchung",
       "successHeading": "Termin verschoben",
       "successIntro": "Ihr Termin wurde erfolgreich geändert. Sie erhalten eine Bestätigung per E-Mail.",

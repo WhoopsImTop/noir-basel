@@ -39,6 +39,9 @@
             </div>
             <div class="min-w-0 flex-1">
               <p class="text-base font-semibold text-neutral-100">{{ displayName(employee) }}</p>
+              <p v-if="showPrices && employee.price_total != null" class="mt-0.5 text-sm text-neutral-400">
+                {{ formatPrice(employee.price_total) }}
+              </p>
             </div>
             <span class="shrink-0 text-xs uppercase tracking-[0.14em] text-gold-500">
               {{ t("bookingFlow.selectBarber.choose") }}
@@ -91,6 +94,18 @@ const employeeIdFromQuery = computed(() => {
 
 const displayName = (employee: StaffEmployee) =>
   employee.staff_name || employee.display_name || employee.name || "";
+
+/** Preise nur zeigen, wenn sie sich je Mitarbeiter unterscheiden (Mitarbeiterpreise). */
+const showPrices = computed(
+  () => new Set(employees.value.map((employee) => employee.price_total).filter((price) => price != null)).size > 1,
+);
+
+const formatPrice = (price: number) =>
+  new Intl.NumberFormat(toBcp47Locale(locale.value), {
+    style: "currency",
+    currency: "CHF",
+    maximumFractionDigits: 0,
+  }).format(price);
 
 const datePath = () =>
   localePath(`/online-booking/date-${toCsv(serviceIds.value)}`);

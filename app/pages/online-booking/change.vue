@@ -357,6 +357,7 @@ const mapRescheduleError = (error: unknown, context: "load" | "submit"): string 
   if (error.status === 429) return t("bookingFlow.change.rateLimit");
   if (error.status === 404) return t("bookingFlow.change.invalidKey");
   if (error.status === 409) {
+    if (message.includes("in the past")) return t("bookingFlow.change.pastAppointment");
     if (message.includes("cancelled")) return t("bookingFlow.change.cancelledAppointment");
     if (message.includes("not available") || message.includes("nicht verfügbar")) {
       return t("bookingFlow.change.slotUnavailable");

@@ -41,7 +41,12 @@
                   </div>
                 </div>
                 <div class="flex shrink-0 flex-col items-end gap-1">
-                  <PriceDisplay :price="service.price" :old-price="service.old_price ?? undefined" :locale="locale" price-class="text-sm text-neutral-200" compare-class="text-xs text-neutral-400" />
+                  <!-- Bei abweichenden Mitarbeiterpreisen den günstigsten Preis als «ab …» zeigen. -->
+                  <span v-if="service.has_employee_prices && service.min_price != null" class="flex items-baseline gap-1 text-sm text-neutral-200">
+                    <span class="text-xs text-neutral-400">{{ t("bookingFlow.selectService.priceFrom") }}</span>
+                    <PriceDisplay :price="service.min_price" :locale="locale" price-class="text-sm text-neutral-200" />
+                  </span>
+                  <PriceDisplay v-else :price="service.price" :old-price="service.old_price ?? undefined" :locale="locale" price-class="text-sm text-neutral-200" compare-class="text-xs text-neutral-400" />
                 </div>
               </label>
             </div>

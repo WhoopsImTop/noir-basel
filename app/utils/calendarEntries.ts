@@ -45,10 +45,49 @@ export const appointmentDuration = (appointment: Appointment): number => {
 export const entryStartMinutes = (entry: CalendarEntry): number =>
   isPauseEntry(entry) ? parseTimeToMinutes(entry.start_time) : parseTimeToMinutes(entry.time);
 
-export const entryEndMinutes = (entry: CalendarEntry): number =>
-  isPauseEntry(entry)
-    ? parseTimeToMinutes(entry.end_time)
-    : entryStartMinutes(entry) + appointmentDuration(entry);
+export const entryEndMinutes = (entry: CalendarEntry): number => {
+  if (isPauseEntry(entry)) return parseTimeToMinutes(entry.end_time);
+  if (entry._segment) return parseTimeToMinutes(entry._segment.end);
+  return entryStartMinutes(entry) + appointmentDuration(entry);
+};
+
+/**
+ * Ein Termin mit einer Leistung, die Phasen mit Lücke(n) hat (z.B. Einwirkzeit beim
+ * Färben), liefert vom Backend mehrere `active_windows`. Für die Kalenderanzeige (Liste
+ * und Timeline) wird ein solcher Termin hier in mehrere eigenständige Blöcke aufgeteilt,
+ * damit die Lücke sichtbar frei bleibt statt als ein durchgehender Block zu wirken, in
+ * dem ein zweiter, während der Lücke gebuchter Termin wie eine Doppelbuchung aussähe.
+ */
+export const expandAppointmentSegments = (entries: CalendarEntry[]): CalendarEntry[] => {
+  const expanded: CalendarEntry[] = [];
+
+  for (const entry of entries) {
+    if (isPauseEntry(entry) || !entry.active_windows || entry.active_windows.length === 0) {
+      expanded.push(entry);
+      continue;
+    }
+
+    const windows = entry.active_windows;
+    windows.forEach((window, index) => {
+      expanded.push({
+        ...entry,
+        time: window.start,
+        // Phasen können anderen Mitarbeitern zugewiesen sein und landen dann in deren Spur.
+        employee_id: window.employee_id ?? entry.employee_id,
+        employee: window.employee ?? entry.employee,
+        _segment: { index, count: windows.length, end: window.end, isLast: index === windows.length - 1 },
+      });
+    });
+  }
+
+  return expanded;
+};
+
+/** Zusatz für Titel/Untertitel, damit klar ist, dass mehrere Blöcke zum selben Termin gehören. */
+export const entrySegmentSuffix = (entry: CalendarEntry): string =>
+  !isPauseEntry(entry) && entry._segment && entry._segment.count > 1
+    ? ` · Teil ${entry._segment.index + 1}/${entry._segment.count}`
+    : "";
 
 export const entryStartLabel = (entry: CalendarEntry): string =>
   formatMinutes(entryStartMinutes(entry));
@@ -64,6 +103,9 @@ export const entryLaneId = (entry: CalendarEntry): string => {
 };
 
 export const isEntryInPast = (entry: CalendarEntry, todayIso: string): boolean => {
+  // Ein nicht-letzter Teil-Block eines segmentierten Termins darf nie "vergangen" wirken -
+  // der Termin läuft ja weiter (z.B. Einwirkzeit), auch wenn diese Phase schon vorbei ist.
+  if (!isPauseEntry(entry) && entry._segment && !entry._segment.isLast) return false;
   const dateInPast = new Date(entry.date) < new Date(todayIso);
   const endedToday = new Date(`${entry.date}T${entryEndLabel(entry)}`) < new Date();
   return dateInPast || endedToday;
@@ -73,7 +115,9 @@ export const sortEntriesByStart = (entries: CalendarEntry[]): CalendarEntry[] =>
   [...entries].sort((a, b) => entryStartMinutes(a) - entryStartMinutes(b));
 
 export const entryKey = (entry: CalendarEntry): string =>
-  isPauseEntry(entry) ? `pause-${entry.id}-${entry.instance ?? 0}` : `appointment-${entry.id}`;
+  isPauseEntry(entry)
+    ? `pause-${entry.id}-${entry.instance ?? 0}`
+    : `appointment-${entry.id}${entry._segment ? `-seg${entry._segment.index}` : ""}`;
 
 export const entryDetailPath = (entry: CalendarEntry): string =>
   isPauseEntry(entry) ? `/admin/pause-times/${entry.id}` : `/admin/bookees/${entry.id}`;
