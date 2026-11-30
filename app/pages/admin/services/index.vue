@@ -108,7 +108,7 @@ const afterSixTime = ref("");
 const afterSixPrice = ref(0);
 const lateNightTime = ref("");
 const lateNightPrice = ref(0);
-const lateBookerOverlapBuffer = ref(15);
+const lateBookerOverlapBuffer = ref(30);
 
 const services = ref([]);
 const loading = ref(true);
@@ -155,7 +155,7 @@ const loadSettings = async () => {
     earlyBirdTime.value = String(data.early_bird_time ?? "");
     afterSixTime.value = String(data.late_booker_time ?? "");
     lateNightTime.value = String(data.late_night_time ?? "");
-    lateBookerOverlapBuffer.value = Number(data.late_booker_overlap_buffer_minutes ?? 15);
+    lateBookerOverlapBuffer.value = Number(data.late_booker_overlap_buffer_minutes ?? 30);
   } catch {
     // Ohne Einstellungen bleibt die Liste nutzbar.
   }

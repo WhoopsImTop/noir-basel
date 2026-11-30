@@ -110,12 +110,18 @@ const onLogout = async () => {
 
   emit("update:modelValue", false);
 
+  // Push zuerst abmelden – solange das Token noch gültig ist, sonst bleibt die
+  // Subscription serverseitig beim abgemeldeten Nutzer hängen.
+  try {
+    await unsubscribe();
+  } catch {
+    // Abmelden darf nicht an Push scheitern.
+  }
   try {
     await useBookingApi().logoutApi();
   } catch {
     // Die lokale Session wird unabhängig vom API-Ergebnis geleert.
   }
-  await unsubscribe();
   clearSession();
   await router.push("/admin/auth/login");
 };

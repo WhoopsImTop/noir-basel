@@ -1,7 +1,7 @@
 <template>
   <Teleport to="body">
     <Transition name="ui-sheet">
-      <div v-if="modelValue" class="ui-sheet">
+      <div v-if="modelValue" :class="['ui-sheet', { 'ui-sheet--elevated': elevated }]">
         <div class="ui-sheet__backdrop" @click="onBackdrop" />
 
         <div
@@ -59,8 +59,10 @@ const props = withDefaults(
     /** `auto` wächst mit dem Inhalt, `full` nutzt fast die ganze Höhe (z. B. lange Listen). */
     size?: "auto" | "full";
     dismissible?: boolean;
+    /** Über anderen offenen Sheets anzeigen (z. B. Rückfragen aus einem Sheet heraus). */
+    elevated?: boolean;
   }>(),
-  { subtitle: undefined, size: "auto", dismissible: true },
+  { subtitle: undefined, size: "auto", dismissible: true, elevated: false },
 );
 
 const emit = defineEmits<{ "update:modelValue": [boolean]; close: [] }>();
@@ -155,6 +157,10 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
+}
+
+.ui-sheet--elevated {
+  z-index: 110;
 }
 
 .ui-sheet__backdrop {

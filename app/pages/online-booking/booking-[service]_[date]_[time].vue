@@ -89,7 +89,10 @@
                 type="tel"
                 name="phone"
                 autocomplete="tel-national"
+                inputmode="tel"
+                placeholder="79 123 45 67"
                 class="col-span-6 w-full  border border-neutral-800 bg-[#0A0A0A]/85 p-2 text-sm text-neutral-100"
+                :aria-invalid="form.phone && !normalizedPhonePreview ? 'true' : undefined"
                 required
               />
             </div>
@@ -301,11 +304,20 @@ const form = reactive({
   acceptedLegal: false,
 });
 
-const normalizedPhonePreview = computed(() => {
-  const parsed = parsePhoneNumberFromString(`${form.countryCode}${form.phone}`.replace(/\s+/g, ""));
+/**
+ * Gültige Mobilnummer im internationalen Format (E.164) oder null. Eingefügte Nummern mit
+ * Vorwahl (+41 …, 0041 …) werden direkt geparst, sonst gilt die gewählte Ländervorwahl.
+ */
+const parseMobilePhone = (countryCode: string, phone: string) => {
+  const compact = phone.replace(/[\s\-().\/]+/g, "");
+  if (!compact) return null;
+  const international = compact.startsWith("+") ? compact : compact.startsWith("00") ? `+${compact.slice(2)}` : null;
+  const parsed = parsePhoneNumberFromString(international ?? `${countryCode}${compact}`);
   if (!parsed?.isValid() || parsed.getType() !== "MOBILE") return null;
   return parsed.number;
-});
+};
+
+const normalizedPhonePreview = computed(() => parseMobilePhone(form.countryCode, form.phone));
 
 const formatPrice = (price: number) =>
   new Intl.NumberFormat(numberLocale.value, { style: "currency", currency: "CHF", maximumFractionDigits: 0 }).format(price);
@@ -391,12 +403,6 @@ const clearVoucher = async () => {
 
 const isEmailValid = (email: string) => email.includes("@") && email.includes(".");
 
-const validateMobilePhone = () => {
-  const parsed = parsePhoneNumberFromString(`${form.countryCode}${form.phone}`.replace(/\s+/g, ""));
-  if (!parsed?.isValid() || parsed.getType() !== "MOBILE") return null;
-  return parsed.number;
-};
-
 const goBackToDate = async () => {
   await router.push({
     path: localePath(`/online-booking/date-${route.params.service}`),
@@ -404,19 +410,26 @@ const goBackToDate = async () => {
   });
 };
 
+/** Fehlermeldung steht oben im Formular – nach oben scrollen, damit sie sichtbar ist. */
+const showError = (message: string) => {
+  errorMessage.value = message;
+  window.scrollTo({ top: 0, behavior: "smooth" });
+};
+
 const submitBooking = async () => {
   errorMessage.value = "";
   if (!form.acceptedLegal) {
-    errorMessage.value = t("bookingFlow.customer.errorLegal");
+    showError(t("bookingFlow.customer.errorLegal"));
     return;
   }
   if (!isEmailValid(form.email)) {
-    errorMessage.value = t("bookingFlow.customer.errorEmail");
+    showError(t("bookingFlow.customer.errorEmail"));
     return;
   }
-  const normalizedPhone = validateMobilePhone();
+  // Ohne gültige Mobilnummer keine Buchung (wird auch serverseitig geprüft).
+  const normalizedPhone = normalizedPhonePreview.value;
   if (!normalizedPhone) {
-    errorMessage.value = t("bookingFlow.customer.errorPhone");
+    showError(t("bookingFlow.customer.errorPhone"));
     return;
   }
 
@@ -448,11 +461,7 @@ const submitBooking = async () => {
     localStorage.setItem("booking", JSON.stringify(bookingForSuccess));
     await router.push(localePath("/online-booking/success"));
   } catch (error) {
-    if (isApiError(error) && error.status === 422) {
-      errorMessage.value = error.message;
-      return;
-    }
-    errorMessage.value = isApiError(error) ? error.message : t("bookingFlow.customer.errorBooking");
+    showError(isApiError(error) ? error.message : t("bookingFlow.customer.errorBooking"));
   } finally {
     isSubmitting.value = false;
   }

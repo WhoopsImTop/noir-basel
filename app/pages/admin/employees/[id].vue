@@ -173,6 +173,15 @@
         </template>
       </AppSection>
 
+      <AppSection
+        title="Kalender"
+        :description="isAdmin
+          ? 'Freie Tage sind dunkel. Einzelne Tage oder einen Zeitraum antippen, um frei zu machen oder als Arbeitstag freizugeben.'
+          : 'Deine Arbeitstage, freien Tage und Urlaube im Überblick.'"
+      >
+        <AdminEmployeeScheduleCalendar ref="scheduleCalendar" :employee-id="employee.id" :editable="isAdmin" />
+      </AppSection>
+
       <AdminCalendarFeedCard
         v-if="isAdmin"
         :employee-id="employee.id"
@@ -223,6 +232,7 @@ const pendingPhoto = ref<File | null>(null);
 const previewUrl = ref("");
 const photoUploading = ref(false);
 const photoInput = ref<HTMLInputElement | null>(null);
+const scheduleCalendar = ref<{ reload: () => Promise<void> } | null>(null);
 
 const form = reactive({
   name: "",
@@ -406,6 +416,8 @@ const saveHours = async () => {
       })),
     );
     toast.success("Zeiten gespeichert.");
+    // Freie Tage im Kalender ergeben sich aus dem Wochenplan.
+    scheduleCalendar.value?.reload();
   } catch (error) {
     toast.fromError(error, "Zeiten konnten nicht gespeichert werden.");
   } finally {

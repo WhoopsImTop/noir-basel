@@ -20,6 +20,8 @@ import type {
   ServiceCategory,
   StaffEmployee,
   EmployeeBusinessHour,
+  EmployeeScheduleDay,
+  AppointmentConflict,
 } from "~/types/booking";
 import { apiRequest, toCsv } from "~/utils/api";
 
@@ -85,6 +87,15 @@ export interface RevenueReport {
 export interface HolidayCreateResponse {
   holidays?: Holiday[];
   conflicting_appointments?: Appointment[];
+}
+
+export interface ScheduleChangePayload {
+  dates: string[];
+  action: "work" | "off";
+  from?: string;
+  to?: string;
+  note?: string;
+  cancel_appointment_ids?: number[];
 }
 
 export const useBookingApi = () => {
@@ -175,6 +186,23 @@ export const useBookingApi = () => {
       body: { hours },
       auth: true,
     });
+
+  const getEmployeeSchedule = (employeeId: number | string, from: string, to: string) =>
+    apiRequest<{ days: EmployeeScheduleDay[] }>(
+      `/employees/${employeeId}/schedule?from=${from}&to=${to}`,
+      { auth: true },
+    );
+  const getEmployeeScheduleConflicts = (employeeId: number | string, payload: ScheduleChangePayload) =>
+    apiRequest<{ conflicts: AppointmentConflict[] }>(`/employees/${employeeId}/schedule/conflicts`, {
+      method: "POST",
+      body: payload,
+      auth: true,
+    });
+  const updateEmployeeSchedule = (employeeId: number | string, payload: ScheduleChangePayload) =>
+    apiRequest<{ message?: string; cancelled: number; days: EmployeeScheduleDay[] }>(
+      `/employees/${employeeId}/schedule`,
+      { method: "POST", body: payload, auth: true },
+    );
 
   const getCheckout = (
     serviceIds: number[],
@@ -369,6 +397,13 @@ export const useBookingApi = () => {
   const getPauseTime = (id: number | string) => apiRequest<PauseTime>(`/pause-times/${id}`, { auth: true });
   const createPause = (payload: Record<string, unknown>) =>
     apiRequest<PauseTime>("/pause-times", { method: "POST", body: payload, auth: true });
+  /** Termine, die in die geplante Pause fallen würden (gleiche Felder wie beim Anlegen). */
+  const getPauseConflicts = (payload: Record<string, unknown>) =>
+    apiRequest<{ conflicts: AppointmentConflict[] }>("/pause-times/conflicts", {
+      method: "POST",
+      body: payload,
+      auth: true,
+    });
   const updatePause = (id: number | string, payload: Record<string, unknown>) =>
     apiRequest<PauseTime>(`/pause-times/${id}`, { method: "PATCH", body: payload, auth: true });
   const deletePause = (id: number | string) =>
@@ -536,6 +571,9 @@ export const useBookingApi = () => {
     syncServiceEmployees,
     getEmployeeBusinessHours,
     syncEmployeeBusinessHours,
+    getEmployeeSchedule,
+    getEmployeeScheduleConflicts,
+    updateEmployeeSchedule,
     getCheckout,
     createAppointment,
     cancelAppointmentByKey,
@@ -557,6 +595,7 @@ export const useBookingApi = () => {
     getPauseTime,
     createPause,
     updatePause,
+    getPauseConflicts,
     deletePause,
     getBusinessHours,
     saveBusinessHours,

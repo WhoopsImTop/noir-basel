@@ -77,6 +77,12 @@ export const useAuth = () => {
     clearAuthStorage();
     role.value = null;
     user.value = null;
+    // Kundendaten der vorherigen Sitzung nicht für den nächsten Nutzer im Speicher lassen.
+    try {
+      useCustomerStore().clearSearch();
+    } catch {
+      // Pinia noch nicht aktiv (z. B. sehr früher Aufruf) – dann gibt es auch nichts zu leeren.
+    }
   };
 
   const ensureSession = async (): Promise<boolean> => {

@@ -112,7 +112,11 @@ export const usePushNotifications = () => {
     updateDebugStatus();
   };
 
-  const syncSubscriptionState = async () => {
+  /**
+   * @param register Bestehende Browser-Subscription dem aktuell angemeldeten Nutzer zuordnen
+   *   (geteilte Geräte: sonst laufen die Pushes weiter an den zuvor angemeldeten Nutzer).
+   */
+  const syncSubscriptionState = async ({ register = false }: { register?: boolean } = {}) => {
     syncPermission();
     needsReload.value = canWebPush.value && !serviceWorkerControlsPage();
 
@@ -131,6 +135,18 @@ export const usePushNotifications = () => {
     try {
       const subscription = await registration.pushManager.getSubscription();
       isSubscribed.value = Boolean(subscription);
+
+      const json = subscription?.toJSON();
+      if (register && json?.endpoint && json.keys?.p256dh && json.keys?.auth) {
+        await api.subscribePush({
+          endpoint: json.endpoint,
+          public_key: json.keys.p256dh,
+          auth_token: json.keys.auth,
+          content_encoding: "aesgcm",
+        }).catch(() => {
+          // Nächster App-Start versucht es erneut.
+        });
+      }
     } catch {
       isSubscribed.value = false;
     }

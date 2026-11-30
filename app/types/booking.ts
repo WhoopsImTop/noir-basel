@@ -25,6 +25,34 @@ export interface EmployeeBusinessHour {
   off_day?: boolean | number;
 }
 
+/**
+ * Ein Tag im Kalender eines Mitarbeiters. `source`: weekly (laut Wochenplan),
+ * work_day (Sonderarbeitstag), holiday (Urlaub), off (laut Wochenplan frei), closed (Salon zu).
+ */
+export interface EmployeeScheduleDay {
+  date: string;
+  working: boolean;
+  source: "weekly" | "work_day" | "holiday" | "off" | "closed";
+  from: string | null;
+  to: string | null;
+  default_from: string;
+  default_to: string;
+  pending_holiday: boolean;
+  appointments: number;
+}
+
+/** Termin, der von einer Änderung (Freimachen, Pause, kürzere Zeiten) betroffen wäre. */
+export interface AppointmentConflict {
+  id: number;
+  date: string;
+  time: string;
+  end_time: string;
+  customer_name?: string | null;
+  employee_id?: number | null;
+  employee_name?: string | null;
+  services?: string;
+}
+
 export interface ServiceCategory {
   id: number;
   name: string;
@@ -211,6 +239,8 @@ export interface Appointment {
   isPayed?: boolean;
   cancelled?: boolean;
   cancelled_at?: string;
+  /** Detailansicht: bei der Online-Buchung angegebene Nummer, falls abweichend von den Kundendaten. */
+  booking_phone?: string | null;
   employee_id?: number | null;
   employee?: StaffEmployee | null;
   services?: Service[];
@@ -243,6 +273,9 @@ export interface PauseTime {
   recurring_end_date?: string | null;
   type?: string;
   instance?: number;
+  created_at?: string | null;
+  /** Nur in der Detailansicht: wer die Pause angelegt hat (null bei alten Pausen). */
+  created_by_name?: string | null;
 }
 
 export interface BusinessHour {

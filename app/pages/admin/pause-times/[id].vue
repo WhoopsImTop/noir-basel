@@ -7,6 +7,8 @@
     <ErrorState v-else-if="loadError" :message="loadError" :retrying="loading" @retry="fetchPause" />
 
     <form v-else-if="pause" class="pause" @submit.prevent="save">
+      <p v-if="createdInfo" class="pause__created" role="status">{{ createdInfo }}</p>
+
       <AppSection title="Details">
         <AppSelect
           v-if="isAdmin && staffEmployees.length > 0"
@@ -65,7 +67,8 @@ const router = useRouter();
 const api = useBookingApi();
 const toast = useToast();
 const { confirm } = useConfirm();
-const { isAdmin } = useAuth();
+const { isAdmin, canCancelAppointments } = useAuth();
+const { askAboutConflicts } = useConflictPrompt();
 
 const loading = ref(true);
 const loadError = ref("");
@@ -78,6 +81,15 @@ const staffEmployees = ref([]);
 /** Wiederkehrende Pausen kommen als `<id>-<instanz>` aus dem Kalender. */
 const pauseId = computed(() => String(route.params.id).split("-")[0]);
 const isSeries = computed(() => !!pause.value?.recurring_type);
+
+/** „Erstellt von … am …“ – bei alten Pausen ist der Ersteller nicht bekannt. */
+const createdInfo = computed(() => {
+  if (!pause.value?.created_at) return "";
+  const when = new Date(pause.value.created_at).toLocaleString("de-DE");
+  return pause.value.created_by_name
+    ? `Erstellt von ${pause.value.created_by_name} am ${when}`
+    : `Erstellt am ${when}`;
+});
 
 const fetchStaff = async () => {
   if (!isAdmin.value) return;
@@ -167,6 +179,25 @@ const save = async () => {
 
   saving.value = true;
   try {
+    const { conflicts } = await api.getPauseConflicts({
+      ...postBody,
+      recurring_type: postBody.recurring_type || null,
+      recurring_end_date: postBody.recurring_end_date || null,
+    });
+    if (conflicts.length > 0) {
+      const cancelIds = await askAboutConflicts({
+        title: `${conflicts.length} Termin(e) in der Pause`,
+        body: postBody.recurring_type
+          ? "Diese Termine fallen in die Pause (Wiederholungen bis ein Jahr im Voraus)."
+          : "Diese Termine fallen in die Pause.",
+        conflicts,
+        actionLabel: "Pause speichern",
+        canCancel: canCancelAppointments.value,
+      });
+      if (cancelIds === null) return;
+      if (cancelIds.length > 0) postBody.cancel_appointment_ids = cancelIds;
+    }
+
     await api.updatePause(pauseId.value, postBody);
     toast.success("Pause wurde gespeichert.");
   } catch (error) {
@@ -220,6 +251,14 @@ onMounted(async () => {
 .pause__note {
   font-size: 0.75rem;
   color: #737373;
+}
+
+.pause__created {
+  padding: 0.625rem 0.875rem;
+  border: 1px solid var(--admin-border, #262626);
+  border-radius: 0.625rem;
+  font-size: 0.8125rem;
+  color: #a3a3a3;
 }
 
 .pause__actions {

@@ -312,7 +312,8 @@ const customerStore = useCustomerStore();
 const calendarStore = useCalendarStore();
 const toast = useToast();
 const api = useBookingApi();
-const { user, isAdmin } = useAuth();
+const { user, isAdmin, canCancelAppointments } = useAuth();
+const { askAboutConflicts } = useConflictPrompt();
 
 const roundToNextQuarterHour = (value) => {
   const date = new Date(value);
@@ -696,6 +697,21 @@ const saveFreeTime = async () => {
   }
 
   try {
+    const { conflicts } = await api.getPauseConflicts(postBody);
+    if (conflicts.length > 0) {
+      const cancelIds = await askAboutConflicts({
+        title: `${conflicts.length} Termin(e) in der Pause`,
+        body: recurring_type.value
+          ? "Diese Termine fallen in die Pause (Wiederholungen bis ein Jahr im Voraus)."
+          : "Diese Termine fallen in die Pause.",
+        conflicts,
+        actionLabel: "Pause speichern",
+        canCancel: canCancelAppointments.value,
+      });
+      if (cancelIds === null) return;
+      if (cancelIds.length > 0) postBody.cancel_appointment_ids = cancelIds;
+    }
+
     await api.createPause(postBody);
     toast.success("Pause erfolgreich hinzugefügt.");
     emit("fetchAppointments");

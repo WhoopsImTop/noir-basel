@@ -254,7 +254,7 @@ const slotClass = (time: string) => {
   if (tNorm && tNorm < earlyBirdBoundary.value) {
     return "border border-neutral-400 bg-[#0A0A0A]/85 text-neutral-200 hover:bg-neutral-700";
   }
-  if (tNorm && tNorm > lateBookerBoundary.value) {
+  if (tNorm && tNorm >= lateBookerBoundary.value) {
     return "border border-neutral-400 bg-[#0A0A0A]/85 text-neutral-200 hover:bg-neutral-700";
   }
   return "bg-neutral-700 text-neutral-200 hover:bg-neutral-600";

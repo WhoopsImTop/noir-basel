@@ -225,7 +225,7 @@
               {{ t("booking.onlineCta") }}
             </NuxtLink>
             <a
-              href="mailto:hello@noirbasel.ch"
+              href="mailto:info@noir-basel.com"
               class="inline-flex min-h-11 items-center justify-center border border-[#C0C0C0]/30 px-6 py-3 text-xs uppercase tracking-[0.2em] text-white duration-500 hover:border-white/50"
             >
               {{ t("booking.requestCta") }}

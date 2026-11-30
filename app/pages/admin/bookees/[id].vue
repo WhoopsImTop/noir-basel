@@ -49,9 +49,13 @@
         </AppButton>
 
         <dl class="detail__list">
+          <div v-if="appointment.booking_phone">
+            <dt>Bei Buchung angegeben</dt>
+            <dd><a :href="`tel:${appointment.booking_phone}`">{{ appointment.booking_phone }}</a></dd>
+          </div>
           <div v-if="details.notes">
             <dt>Notiz</dt>
-            <dd>{{ details.notes }}</dd>
+            <dd class="detail__notes">{{ details.notes }}</dd>
           </div>
           <div v-if="details.instagram">
             <dt>Instagram</dt>
@@ -378,6 +382,11 @@ fetchAppointment();
   font-size: 0.9375rem;
   color: #e5e5e5;
   overflow-wrap: anywhere;
+}
+
+/* Notizen können mehrzeilig sein (z. B. angehängter Kommentar aus der Online-Buchung). */
+.detail__notes {
+  white-space: pre-line;
 }
 
 .detail__struck {

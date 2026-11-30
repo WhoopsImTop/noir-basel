@@ -2,6 +2,7 @@
   <div class="admin-app">
     <ToastStack />
     <ConfirmDialog />
+    <ConflictDialog />
 
     <div class="admin-app__notices">
       <AdminNoticeStack />
@@ -84,7 +85,7 @@ onMounted(async () => {
   }
 
   syncStandalone();
-  await syncSubscriptionState();
+  await syncSubscriptionState({ register: true });
   syncPermission();
 
   if ("serviceWorker" in navigator) {
