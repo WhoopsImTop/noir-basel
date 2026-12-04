@@ -1,5 +1,15 @@
 import type {
+  ActivityEntry,
   Appointment,
+  HolidayConflict,
+  AutomationDetail,
+  AutomationPayload,
+  AutomationSummary,
+  AutomationType,
+  MailBlock,
+  NewsletterDetail,
+  NewsletterPayload,
+  NewsletterSummary,
   AppointmentCreatePayload,
   AppointmentSegmentInput,
   AvailabilityDay,
@@ -171,6 +181,13 @@ export const useBookingApi = () => {
       body: { service_ids: serviceIds },
       auth: true,
     });
+  /** Zusatzleistungen (Upselling) einer Leistung; Reihenfolge = Reihenfolge im Vorschlag. */
+  const syncServiceAddons = (id: number | string, addonIds: number[]) =>
+    apiRequest<{ addon_ids: number[] }>(`/service/${id}/addons`, {
+      method: "PUT",
+      body: { addon_ids: addonIds },
+      auth: true,
+    });
   const syncServiceEmployees = (id: number | string, employeeIds: number[]) =>
     apiRequest<Service>(`/service/${id}/employees`, {
       method: "PUT",
@@ -235,6 +252,44 @@ export const useBookingApi = () => {
     apiRequest<Voucher>(`/v2/vouchers/${id}`, { method: "PATCH", body: payload, auth: true });
   const deleteVoucher = (id: number | string) =>
     apiRequest<{ message?: string }>(`/v2/vouchers/${id}`, { method: "DELETE", auth: true });
+  const getNewsletters = () => apiRequest<NewsletterSummary[]>("/v2/newsletters", { auth: true });
+  const getNewsletter = (id: number | string) =>
+    apiRequest<NewsletterDetail>(`/v2/newsletters/${id}`, { auth: true });
+  /** Anzahl Kund:innen, die einen neuen Newsletter erhalten würden. */
+  const getNewsletterAudience = () => apiRequest<{ count: number }>("/v2/newsletters/audience", { auth: true });
+  const createNewsletter = (payload: NewsletterPayload) =>
+    apiRequest<NewsletterSummary>("/v2/newsletters", { method: "POST", body: payload, auth: true });
+  const sendNewsletterTest = (payload: NewsletterPayload & { email?: string }) =>
+    apiRequest<{ message: string; email: string }>("/v2/newsletters/test", { method: "POST", body: payload, auth: true });
+  /** Geplanten Newsletter absagen (nur solange er noch nicht gestartet ist). */
+  const cancelNewsletter = (id: number | string) =>
+    apiRequest<{ message: string }>(`/v2/newsletters/${id}`, { method: "DELETE", auth: true });
+  /** HTML-Vorschau des Baukastens (so, wie die Mail ankommt). */
+  const previewNewsletter = (payload: { subject?: string; blocks: MailBlock[] }) =>
+    apiRequest<{ html: string }>("/v2/newsletters/preview", { method: "POST", body: payload, auth: true });
+  const uploadNewsletterImage = (file: File) => {
+    const body = new FormData();
+    body.append("image", file);
+    return apiRequest<{ url: string }>("/v2/newsletters/images", { method: "POST", body, auth: true });
+  };
+
+  // Automatische Mails (Regeln)
+  const getAutomations = () => apiRequest<AutomationSummary[]>("/v2/automations", { auth: true });
+  const getAutomation = (id: number | string) =>
+    apiRequest<AutomationDetail>(`/v2/automations/${id}`, { auth: true });
+  const createAutomation = (payload: AutomationPayload) =>
+    apiRequest<AutomationSummary>("/v2/automations", { method: "POST", body: payload, auth: true });
+  const updateAutomation = (id: number | string, payload: AutomationPayload) =>
+    apiRequest<AutomationSummary>(`/v2/automations/${id}`, { method: "PATCH", body: payload, auth: true });
+  const deleteAutomation = (id: number | string) =>
+    apiRequest<{ message: string }>(`/v2/automations/${id}`, { method: "DELETE", auth: true });
+  const getAutomationAudience = (payload: { id?: number; type: AutomationType; days?: number | null; max_days?: number | null }) =>
+    apiRequest<{ count: number; sample: string[] }>("/v2/automations/audience", { method: "POST", body: payload, auth: true });
+  const sendAutomationTest = (payload: { subject: string; blocks: MailBlock[] }) =>
+    apiRequest<{ message: string; email: string }>("/v2/automations/test", { method: "POST", body: payload, auth: true });
+
+  const retryFailedNewsletter = (id: number | string) =>
+    apiRequest<{ retried: number }>(`/v2/newsletters/${id}/retry-failed`, { method: "POST", auth: true });
   const validateVoucher = (payload: {
     code: string;
     email?: string;
@@ -413,14 +468,20 @@ export const useBookingApi = () => {
   const saveBusinessHours = (payload: BusinessHour[]) =>
     apiRequest<BusinessHour[]>("/business-hours", { method: "POST", body: payload, auth: true });
 
-  const getHolidays = (options?: { status?: string; user_id?: number }) => {
+  const getHolidays = (options?: { status?: string; user_id?: number; start?: string; end?: string }) => {
     const query = new URLSearchParams();
     if (options?.status) query.set("status", options.status);
     if (options?.user_id) query.set("user_id", String(options.user_id));
+    if (options?.start) query.set("start", options.start);
+    if (options?.end) query.set("end", options.end);
     const suffix = query.toString() ? `?${query.toString()}` : "";
     return apiRequest<Holiday[]>(`/holidays${suffix}`, { auth: true });
   };
-  const createHoliday = (from_date: string, to_date: string, options?: { user_id?: number; note?: string }) =>
+  const createHoliday = (
+    from_date: string,
+    to_date: string,
+    options?: { user_id?: number; note?: string; all_employees?: boolean },
+  ) =>
     apiRequest<HolidayCreateResponse>("/holidays", {
       method: "POST",
       body: {
@@ -428,9 +489,16 @@ export const useBookingApi = () => {
         to_date,
         ...(options?.user_id ? { user_id: options.user_id } : {}),
         ...(options?.note ? { note: options.note } : {}),
+        ...(options?.all_employees ? { all_employees: true } : {}),
       },
       auth: true,
     });
+  /** Nicht stornierte Termine, die im genehmigten Urlaub liegen. */
+  const getHolidayConflicts = () => apiRequest<HolidayConflict[]>("/v2/holiday-conflicts", { auth: true });
+  const getAppointmentHistory = (id: number | string) =>
+    apiRequest<ActivityEntry[]>(`/v2/appointments/${id}/history`, { auth: true });
+  const getCustomerHistory = (id: number | string) =>
+    apiRequest<ActivityEntry[]>(`/v2/customers/${id}/history`, { auth: true });
   const deleteHoliday = (id: number | string) =>
     apiRequest<{ success?: boolean; message?: string }>(`/holidays/${id}`, { method: "DELETE", auth: true });
   const approveHoliday = (id: number | string) =>
@@ -569,6 +637,7 @@ export const useBookingApi = () => {
     deleteEmployeePhoto,
     syncEmployeeServices,
     syncServiceEmployees,
+    syncServiceAddons,
     getEmployeeBusinessHours,
     syncEmployeeBusinessHours,
     getEmployeeSchedule,
@@ -604,6 +673,9 @@ export const useBookingApi = () => {
     deleteHoliday,
     approveHoliday,
     rejectHoliday,
+    getHolidayConflicts,
+    getAppointmentHistory,
+    getCustomerHistory,
     getCustomers,
     searchCustomers,
     getServiceCategories,
@@ -631,5 +703,21 @@ export const useBookingApi = () => {
     updateVoucher,
     deleteVoucher,
     validateVoucher,
+    getNewsletters,
+    getNewsletter,
+    getNewsletterAudience,
+    createNewsletter,
+    sendNewsletterTest,
+    retryFailedNewsletter,
+    cancelNewsletter,
+    previewNewsletter,
+    uploadNewsletterImage,
+    getAutomations,
+    getAutomation,
+    createAutomation,
+    updateAutomation,
+    deleteAutomation,
+    getAutomationAudience,
+    sendAutomationTest,
   };
 };

@@ -228,7 +228,9 @@
       "infoText": "Puoi combinare più servizi. La durata indicata è orientativa. Modifiche e cancellazioni sono regolate dai nostri termini e condizioni.",
       "loadingData": "Caricamento servizi…",
       "errorLoad": "I servizi non possono essere caricati.",
-      "nextCta": "Continua"
+      "nextCta": "Continua",
+      "noServicesForEmployee": "Questo barbiere al momento non offre servizi online.",
+      "summary": "{minutes} min · {price}"
     },
     "selectBarber": {
       "seoTitle": "NOIR BASEL – Scegli uno stilista",
@@ -316,7 +318,13 @@
       "voucherSuccess": "Voucher «{name}» applicato",
       "voucherInvalid": "Voucher non valido o non riscattabile",
       "voucherRateLimit": "Troppi tentativi. Attendi un minuto e riprova.",
-      "voucherNeedEmail": "Inserisci prima la tua e-mail, poi applica il voucher."
+      "voucherNeedEmail": "Inserisci prima la tua e-mail, poi applica il voucher.",
+      "newsletterCheckbox": "Desidero ricevere occasionalmente novità e offerte di NOIR BASEL via e-mail. Disiscrizione in qualsiasi momento tramite il link in ogni e-mail.",
+      "rememberMe": "Ricorda i miei dati su questo dispositivo – la prossima volta è più veloce",
+      "returningTitle": "I tuoi dati",
+      "returningEdit": "Modifica",
+      "returningHint": "Salvati su questo dispositivo.",
+      "moreDetails": "Altri dati (facoltativo)"
     },
     "success": {
       "seoTitle": "NOIR BASEL – Prenotazione confermata",
@@ -392,6 +400,33 @@
       "confirmButton": "Sposta appuntamento",
       "processing": "Salvataggio…",
       "homeCta": "Torna alla home"
+    },
+    "steps": {
+      "service": "Servizio",
+      "barber": "Stylist",
+      "date": "Appuntamento",
+      "details": "Dati",
+      "progress": "Passo {current} di {total}"
+    },
+    "welcomeBack": {
+      "title": "Bentornato/a, {name}",
+      "lastBooked": "Ultima prenotazione",
+      "withEmployee": "con {name}",
+      "rebook": "Prenota di nuovo",
+      "rebookHint": "Stessi servizi, stesso stylist – scegli solo l'orario.",
+      "forget": "Non sei tu? Dimentica i miei dati",
+      "forgotten": "I tuoi dati sono stati rimossi da questo dispositivo."
+    },
+    "upsell": {
+      "heading": "Si abbina bene",
+      "intro": "Vuoi aggiungere qualcosa? Molti combinano l'appuntamento con uno di questi servizi.",
+      "add": "Aggiungi",
+      "added": "Aggiunto",
+      "extraMinutes": "+{n} min",
+      "continue": "Continua",
+      "skip": "Continua senza extra",
+      "back": "Modifica selezione",
+      "selection": "La tua selezione"
     }
   },
   "pages": {
@@ -481,5 +516,13 @@
       "frNotice": "La politique de confidentialité complète ci-dessous est fournie en allemand comme version faisant foi pour la Suisse. Pour un résumé en français, veuillez nous contacter.",
       "itNotice": "L'informativa sulla privacy completa di seguito è fornita in tedesco come versione vincolante per la Svizzera. Per un riepilogo in italiano, contattateci."
     }
+  },
+  "giveaway": {
+    "eyebrow": "Concorso",
+    "title": "Concorso XXL – premi per un valore di CHF 3'668.–",
+    "description": "Partecipa su Instagram. Fino al 31.12.2026.",
+    "cta": "Partecipa ora",
+    "close": "Chiudi il concorso",
+    "imageAlt": "Concorso XXL NOIR BASEL: iPhone, macchina espresso De'Longhi, monopattino elettrico Xiaomi, AirPods e tazze Stanley"
   }
 }

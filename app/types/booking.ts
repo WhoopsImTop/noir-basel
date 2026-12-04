@@ -116,6 +116,10 @@ export interface Service {
   min_price?: number;
   max_price?: number;
   has_employee_prices?: boolean;
+  /** Aktive Mitarbeiter, die die Leistung anbieten (öffentliche Leistungsliste). */
+  employee_ids?: number[];
+  /** Zusatzleistungen, die bei der Buchung vorgeschlagen werden (Upselling), in Reihenfolge. */
+  addon_ids?: number[];
 }
 
 export interface AvailabilityDay {
@@ -294,6 +298,8 @@ export interface Holiday {
   user_id?: number | null;
   status?: "pending" | "approved" | "rejected" | string;
   note?: string | null;
+  /** Gesetzt bei Betriebsferien: alle Tage aller Mitarbeiter, die zusammen angelegt wurden. */
+  closure_group?: string | null;
   user?: StaffEmployee | null;
   conflicting_appointments?: Appointment[];
 }
@@ -308,6 +314,8 @@ export interface AppointmentCreatePayload {
   instagram?: string;
   birthday?: string;
   notes?: string;
+  /** Häkchen "Newsletter erhalten" */
+  newsletter_opt_in?: boolean;
   voucher_code?: string;
   locale?: string;
   employee_id?: number;
@@ -359,4 +367,116 @@ export interface RevenueEntry {
   service_name?: string;
   service?: string;
   name?: string;
+}
+
+export interface NewsletterCounts {
+  total: number;
+  sent: number;
+  failed: number;
+  pending: number;
+}
+
+export interface NewsletterSummary {
+  id: number;
+  subject: string;
+  /** scheduled: geplant · sending: wird verschickt · completed: alle Empfänger abgearbeitet */
+  status: "scheduled" | "sending" | "completed";
+  scheduled_at: string | null;
+  created_at: string | null;
+  finished_at: string | null;
+  created_by_name: string | null;
+  counts: NewsletterCounts;
+}
+
+/** Block im Newsletter-Baukasten (auch für automatische Mails). */
+export type MailBlock =
+  | { id?: string; type: "heading"; text: string }
+  | { id?: string; type: "text"; text: string }
+  | { id?: string; type: "image"; url: string; alt?: string; link?: string | null }
+  | { id?: string; type: "button"; label: string; url: string }
+  | { id?: string; type: "divider" };
+
+export type MailBlockType = MailBlock["type"];
+
+export interface NewsletterDetail extends NewsletterSummary {
+  body: string | null;
+  blocks: MailBlock[];
+  cta_label: string | null;
+  cta_url: string | null;
+  failed_recipients: { id: number; name: string | null; email: string; error: string | null }[];
+}
+
+export interface NewsletterPayload {
+  subject: string;
+  body?: string;
+  blocks?: MailBlock[];
+  cta_label?: string | null;
+  cta_url?: string | null;
+  /** ISO-Zeitpunkt mit Zeitzone; leer = sofort senden */
+  scheduled_at?: string | null;
+}
+
+export type AutomationType = "inactive" | "birthday";
+
+export interface AutomationStats {
+  sent: number;
+  failed: number;
+  pending: number;
+  sent_30d: number;
+}
+
+export interface AutomationSummary {
+  id: number;
+  name: string;
+  type: AutomationType;
+  enabled: boolean;
+  days: number | null;
+  max_days: number | null;
+  subject: string;
+  last_run_at: string | null;
+  stats: AutomationStats;
+}
+
+export interface AutomationDetail extends AutomationSummary {
+  blocks: MailBlock[];
+  matching_count: number;
+  matching_sample: string[];
+  recent_sends: {
+    id: number;
+    name: string | null;
+    email: string;
+    status: "pending" | "sent" | "failed";
+    error: string | null;
+    sent_at: string | null;
+    created_at: string | null;
+  }[];
+}
+
+export interface AutomationPayload {
+  name: string;
+  type: AutomationType;
+  enabled: boolean;
+  days?: number | null;
+  max_days?: number | null;
+  subject: string;
+  blocks: MailBlock[];
+}
+
+export interface HolidayConflict {
+  id: number;
+  date: string;
+  time: string;
+  customer_name: string | null;
+  employee_id: number;
+  employee_name: string | null;
+  services: string;
+  company_closure: boolean;
+}
+
+export interface ActivityEntry {
+  id: number;
+  action: "created" | "updated" | "cancelled" | "deleted" | "paid" | string;
+  created_at: string | null;
+  actor_name: string | null;
+  changes: Record<string, { old?: unknown; new?: unknown; masked?: boolean }> | null;
 }

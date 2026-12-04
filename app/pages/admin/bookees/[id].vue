@@ -166,6 +166,8 @@
       >
         Termin stornieren
       </AppButton>
+
+      <AdminActivityHistory kind="appointment" :subject-id="route.params.id" />
     </div>
 
     <BookingModal

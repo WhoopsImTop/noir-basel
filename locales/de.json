@@ -228,7 +228,9 @@
       "infoText": "Sie können mehrere Leistungen kombinieren. Die angezeigte Dauer ist ein Richtwert. Änderungen oder Stornierungen sind den AGB zu entnehmen.",
       "loadingData": "Leistungen werden geladen…",
       "errorLoad": "Services konnten nicht geladen werden.",
-      "nextCta": "Weiter"
+      "nextCta": "Weiter",
+      "noServicesForEmployee": "Dieser Barber bietet zurzeit keine Leistungen online an.",
+      "summary": "{minutes} Min · {price}"
     },
     "selectBarber": {
       "seoTitle": "NOIR BASEL – Stylist wählen",
@@ -316,7 +318,13 @@
       "voucherSuccess": "Gutschein «{name}» angewendet",
       "voucherInvalid": "Gutschein ungültig oder nicht einlösbar",
       "voucherRateLimit": "Zu viele Versuche. Bitte warten Sie eine Minute und versuchen Sie es erneut.",
-      "voucherNeedEmail": "Bitte zuerst Ihre E-Mail eingeben, dann den Gutschein einlösen."
+      "voucherNeedEmail": "Bitte zuerst Ihre E-Mail eingeben, dann den Gutschein einlösen.",
+      "newsletterCheckbox": "Ich möchte gelegentlich Neuigkeiten und Angebote von NOIR BASEL per E-Mail erhalten. Abmeldung jederzeit über den Link in jeder E-Mail.",
+      "rememberMe": "Angaben auf diesem Gerät merken – beim nächsten Mal geht es schneller",
+      "returningTitle": "Ihre Angaben",
+      "returningEdit": "Ändern",
+      "returningHint": "Auf diesem Gerät gespeichert.",
+      "moreDetails": "Weitere Angaben (optional)"
     },
     "success": {
       "seoTitle": "NOIR BASEL – Buchung bestätigt",
@@ -392,6 +400,33 @@
       "confirmButton": "Termin verschieben",
       "processing": "Wird gespeichert…",
       "homeCta": "Zur Startseite"
+    },
+    "steps": {
+      "service": "Leistung",
+      "barber": "Stylist",
+      "date": "Termin",
+      "details": "Angaben",
+      "progress": "Schritt {current} von {total}"
+    },
+    "welcomeBack": {
+      "title": "Willkommen zurück, {name}",
+      "lastBooked": "Zuletzt gebucht",
+      "withEmployee": "bei {name}",
+      "rebook": "Wieder buchen",
+      "rebookHint": "Gleiche Leistungen, gleicher Stylist – Sie wählen nur noch den Termin.",
+      "forget": "Nicht Sie? Angaben vergessen",
+      "forgotten": "Ihre Angaben wurden von diesem Gerät gelöscht."
+    },
+    "upsell": {
+      "heading": "Passt dazu",
+      "intro": "Möchten Sie noch etwas dazunehmen? Viele kombinieren ihren Termin mit einer dieser Leistungen.",
+      "add": "Hinzufügen",
+      "added": "Hinzugefügt",
+      "extraMinutes": "+{n} Min",
+      "continue": "Weiter",
+      "skip": "Ohne Extras weiter",
+      "back": "Auswahl ändern",
+      "selection": "Ihre Auswahl"
     }
   },
   "pages": {
@@ -481,5 +516,13 @@
       "frNotice": "La politique de confidentialité complète ci-dessous est fournie en allemand comme version faisant foi pour la Suisse. Pour un résumé en français, veuillez nous contacter.",
       "itNotice": "L'informativa sulla privacy completa di seguito è fornita in tedesco come versione vincolante per la Svizzera. Per un riepilogo in italiano, contattateci."
     }
+  },
+  "giveaway": {
+    "eyebrow": "Gewinnspiel",
+    "title": "XXL Gewinnspiel – Preise im Wert von CHF 3'668.–",
+    "description": "Mitmachen auf Instagram. Teilnahme bis 31.12.2026.",
+    "cta": "Jetzt mitmachen",
+    "close": "Gewinnspiel schliessen",
+    "imageAlt": "NOIR BASEL XXL Gewinnspiel: iPhone, De'Longhi Siebträger, Xiaomi E-Scooter, AirPods und Stanley Cups"
   }
 }

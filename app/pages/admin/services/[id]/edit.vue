@@ -66,6 +66,16 @@
             }))"
           />
 
+          <MultiSelectSheet
+            v-model="selectedAddonIds"
+            label="Zusatzleistungen (Upselling)"
+            placeholder="Keine Vorschläge"
+            hint="Werden bei der Online-Buchung nach dieser Leistung als „Passt dazu“ angeboten – in der gewählten Reihenfolge."
+            searchable
+            search-placeholder="Leistung suchen"
+            :options="addonOptions"
+          />
+
           <AppButton variant="primary" type="submit" block :loading="saving">Speichern</AppButton>
         </AppSection>
       </form>
@@ -159,6 +169,18 @@ const allPriceAdjustments = ref([]);
 const employees = ref([]);
 const selectedEmployeeIds = ref([]);
 const serviceSegments = ref([]);
+const allServices = ref([]);
+const selectedAddonIds = ref([]);
+
+const addonOptions = computed(() =>
+  allServices.value
+    .filter((service) => service.id !== Number(route.params.id))
+    .map((service) => ({
+      value: service.id,
+      label: service.name,
+      trailing: `${service.step ?? "?"} Min · ${service.price} CHF`,
+    })),
+);
 
 watch(
   serviceSegments,
@@ -184,6 +206,7 @@ const activeSalePreview = computed(() => {
 const fetchService = async () => {
   serviceData.value = await api.getService(route.params.id);
   selectedEmployeeIds.value = (serviceData.value.employees || []).map((employee) => employee.id);
+  selectedAddonIds.value = [...(serviceData.value.addon_ids || [])];
   serviceSegments.value = (serviceData.value.segments || [])
     .slice()
     .sort((a, b) => a.position - b.position)
@@ -211,8 +234,17 @@ const loadPriceAdjustments = async () => {
   }
 };
 
+const loadAllServices = async () => {
+  try {
+    allServices.value = await api.getServices(true);
+  } catch {
+    allServices.value = [];
+  }
+};
+
 await fetchService();
 await loadEmployees();
+await loadAllServices();
 await loadPriceAdjustments();
 
 const updateService = async () => {
@@ -244,6 +276,7 @@ const updateService = async () => {
       })),
     });
     await api.syncServiceEmployees(route.params.id, selectedEmployeeIds.value);
+    await api.syncServiceAddons(route.params.id, selectedAddonIds.value);
     await fetchService();
     toast.success("Leistung wurde aktualisiert.");
   } catch (error) {

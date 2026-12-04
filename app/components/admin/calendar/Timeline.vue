@@ -89,10 +89,11 @@
 </template>
 
 <script setup lang="ts">
-import type { Appointment, PauseTime } from "~/types/booking";
+import type { Appointment, PauseTime, StaffEmployee } from "~/types/booking";
 
-const START_HOUR = 7;
-const END_HOUR = 21;
+/** Standard-Raster; Einträge davor/danach erweitern es (sonst lägen sie ausserhalb und wären unsichtbar). */
+const DEFAULT_START_HOUR = 7;
+const DEFAULT_END_HOUR = 21;
 const PX_PER_MINUTE = 1.6;
 const GUTTER = 48;
 const LANE_MIN_WIDTH = 118;
@@ -103,6 +104,8 @@ const props = defineProps<{
   selectedDate: string;
   today: string;
   loading?: boolean;
+  /** Mitarbeiterliste für die Spurnamen (Pausen liefern nur die user_id). */
+  employees?: StaffEmployee[];
 }>();
 
 const emit = defineEmits<{ open: [Appointment | PauseTime] }>();
@@ -110,11 +113,28 @@ const emit = defineEmits<{ open: [Appointment | PauseTime] }>();
 const scroller = ref<HTMLElement | null>(null);
 const activeLane = ref<string>("all");
 
-const startMinutes = START_HOUR * 60;
-const endMinutes = END_HOUR * 60;
-const bodyHeight = (endMinutes - startMinutes) * PX_PER_MINUTE;
+const employeeLookup = computed<EmployeeLookup>(
+  () => new Map((props.employees ?? []).map((employee) => [employee.id, employee])),
+);
 
-const minutesToTop = (minutes: number) => (minutes - startMinutes) * PX_PER_MINUTE;
+const hourRange = computed(() => {
+  let first = DEFAULT_START_HOUR * 60;
+  let last = DEFAULT_END_HOUR * 60;
+  for (const entry of props.entries) {
+    first = Math.min(first, entryStartMinutes(entry));
+    last = Math.max(last, entryEndMinutes(entry));
+  }
+  return {
+    start: Math.max(0, Math.floor(first / 60) * 60),
+    end: Math.min(24 * 60, Math.ceil(last / 60) * 60),
+  };
+});
+
+const startMinutes = computed(() => hourRange.value.start);
+const endMinutes = computed(() => hourRange.value.end);
+const bodyHeight = computed(() => (endMinutes.value - startMinutes.value) * PX_PER_MINUTE);
+
+const minutesToTop = (minutes: number) => (minutes - startMinutes.value) * PX_PER_MINUTE;
 
 interface Lane {
   id: string;
@@ -134,13 +154,15 @@ const lanes = computed<Lane[]>(() => {
         map.set(laneId, { id: laneId, label: "Pause", color: "#3b82f6" });
         continue;
       }
+      // Früher kam der Name nur aus einem Termin desselben Tages – hatte der Mitarbeiter an
+      // dem Tag nur Pausen, stand in der Spur "Barber #ID".
       const employee = props.entries
         .filter((candidate): candidate is Appointment => !isPauseEntry(candidate))
         .find((candidate) => (candidate.employee?.id ?? candidate.employee_id) === entry.user_id)
         ?.employee;
       map.set(laneId, {
         id: laneId,
-        label: employee ? employeeLaneLabel(employee, entry.user_id) : `Barber #${entry.user_id}`,
+        label: employeeLaneLabel(employee, entry.user_id, employeeLookup.value),
         color: employeeLaneColor(entry.user_id),
       });
       continue;
@@ -149,7 +171,7 @@ const lanes = computed<Lane[]>(() => {
     const employeeId = entry.employee?.id ?? entry.employee_id;
     map.set(laneId, {
       id: laneId,
-      label: employeeLaneLabel(entry.employee, employeeId),
+      label: employeeLaneLabel(entry.employee, employeeId, employeeLookup.value),
       color: employeeLaneColor(employeeId),
     });
   }
@@ -184,7 +206,7 @@ const innerStyle = computed(() => ({
 
 const gridMarks = computed(() => {
   const marks: { minutes: number; top: number; isHour: boolean }[] = [];
-  for (let minute = startMinutes; minute <= endMinutes; minute += 30) {
+  for (let minute = startMinutes.value; minute <= endMinutes.value; minute += 30) {
     marks.push({ minutes: minute, top: minutesToTop(minute), isHour: minute % 60 === 0 });
   }
   return marks;
@@ -200,7 +222,7 @@ const nowTop = computed(() => {
   if (props.selectedDate !== props.today) return null;
   const now = new Date();
   const minutes = now.getHours() * 60 + now.getMinutes();
-  if (minutes < startMinutes || minutes > endMinutes) return null;
+  if (minutes < startMinutes.value || minutes > endMinutes.value) return null;
   return minutesToTop(minutes);
 });
 
@@ -219,35 +241,75 @@ interface TimelineEvent {
   columns: number;
 }
 
+/**
+ * Spalten innerhalb einer Spur: Einträge, die sich (auch über Ecken) überschneiden, bilden
+ * eine Gruppe; jeder bekommt die erste freie Spalte, alle in der Gruppe dieselbe Spaltenzahl.
+ * Die frühere Zählung konnte zwei überlappenden Einträgen dieselbe Position geben – dann lag
+ * z. B. eine Pause halb oder ganz unter einem Termin und war nicht zu sehen.
+ */
+const layoutLane = <T extends { start: number; end: number }>(items: T[]) => {
+  const placed = new Map<T, { column: number; columns: number }>();
+  const sorted = [...items].sort((a, b) => a.start - b.start || b.end - a.end);
+
+  let group: T[] = [];
+  let columnEnds: number[] = [];
+  let groupEnd = -Infinity;
+
+  const closeGroup = () => {
+    for (const item of group) placed.get(item)!.columns = columnEnds.length;
+    group = [];
+    columnEnds = [];
+  };
+
+  for (const item of sorted) {
+    if (item.start >= groupEnd) {
+      closeGroup();
+      groupEnd = -Infinity;
+    }
+    let column = columnEnds.findIndex((end) => end <= item.start);
+    if (column === -1) {
+      column = columnEnds.length;
+      columnEnds.push(item.end);
+    } else {
+      columnEnds[column] = item.end;
+    }
+    placed.set(item, { column, columns: 1 });
+    group.push(item);
+    groupEnd = Math.max(groupEnd, item.end);
+  }
+  closeGroup();
+
+  return placed;
+};
+
 const events = computed<TimelineEvent[]>(() => {
-  const normalized = props.entries.map((entry) => ({
-    entry,
-    laneId: entryLaneId(entry),
-    start: entryStartMinutes(entry),
-    end: entryEndMinutes(entry),
-  }));
+  const normalized = props.entries.map((entry) => {
+    const start = entryStartMinutes(entry);
+    // Einträge ohne gültige Dauer trotzdem als Block zeigen statt mit Höhe 0.
+    const end = Math.max(entryEndMinutes(entry), start + 1);
+    return { entry, laneId: entryLaneId(entry), start, end };
+  });
 
-  return normalized.map((item, index) => {
-    // Überlappungen innerhalb einer Spur werden in Unterspalten aufgeteilt.
-    const overlapping = normalized.filter(
-      (other, otherIndex) =>
-        otherIndex !== index &&
-        other.laneId === item.laneId &&
-        other.start < item.end &&
-        other.end > item.start,
-    );
-    const column = normalized
-      .filter(
-        (other, otherIndex) =>
-          otherIndex < index &&
-          other.laneId === item.laneId &&
-          other.start < item.end &&
-          other.end > item.start,
-      )
-      .length;
+  const layout = new Map<(typeof normalized)[number], { column: number; columns: number }>();
+  const byLane = new Map<string, typeof normalized>();
+  for (const item of normalized) {
+    byLane.set(item.laneId, [...(byLane.get(item.laneId) ?? []), item]);
+  }
+  for (const items of byLane.values()) {
+    // Kurze Einträge werden mindestens MIN_EVENT_HEIGHT hoch gezeichnet; für die Spalten zählt
+    // diese sichtbare Höhe, sonst ragt z. B. eine 15-Minuten-Pause in den Folgetermin hinein.
+    const visual = items.map((item) => ({
+      item,
+      start: item.start,
+      end: Math.max(item.end, item.start + MIN_EVENT_HEIGHT / PX_PER_MINUTE),
+    }));
+    for (const [box, position] of layoutLane(visual)) layout.set(box.item, position);
+  }
 
-    const clampedStart = Math.max(item.start, startMinutes);
-    const clampedEnd = Math.min(item.end, endMinutes);
+  return normalized.map((item) => {
+    const { column, columns } = layout.get(item)!;
+    const clampedStart = Math.max(item.start, startMinutes.value);
+    const clampedEnd = Math.min(item.end, endMinutes.value);
     const pause = isPauseEntry(item.entry);
     const appointment = item.entry as Appointment;
     const employeeId = pause ? item.entry.user_id : appointment.employee?.id ?? appointment.employee_id;
@@ -268,7 +330,7 @@ const events = computed<TimelineEvent[]>(() => {
       top: minutesToTop(clampedStart),
       height: Math.max((clampedEnd - clampedStart) * PX_PER_MINUTE, MIN_EVENT_HEIGHT),
       column,
-      columns: overlapping.length + 1,
+      columns,
     };
   });
 });

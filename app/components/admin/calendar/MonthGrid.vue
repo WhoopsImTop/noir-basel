@@ -31,6 +31,8 @@
         :class="{
           'month__cell--selected': cell.date === selectedDate,
           'month__cell--today': cell.isToday,
+          'month__cell--holiday': holidayDates?.get(cell.date) === 'holiday',
+          'month__cell--closure': holidayDates?.get(cell.date) === 'closure',
         }"
         :aria-pressed="cell.date === selectedDate"
         :aria-label="cell.label"
@@ -68,6 +70,8 @@ const props = defineProps<{
   today: string;
   markedDates: Set<string>;
   loading?: boolean;
+  /** Tage mit Urlaub ("holiday") oder Betriebsferien ("closure"). */
+  holidayDates?: Map<string, "holiday" | "closure">;
 }>();
 
 const emit = defineEmits<{
@@ -229,6 +233,18 @@ useSwipe(root, {
 
 .month__dot--visible {
   background-color: #8f8f8f;
+}
+
+/* Urlaub: dezenter Strich unten, Betriebsferien: getönter Tag. */
+.month__cell--holiday .month__day {
+  text-decoration: underline;
+  text-decoration-color: #60a5fa;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+
+.month__cell--closure {
+  background-color: rgba(59, 130, 246, 0.16);
 }
 
 .month__cell--selected .month__dot--visible {

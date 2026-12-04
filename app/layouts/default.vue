@@ -6,6 +6,7 @@
       <NuxtPage />
     </main>
     <SiteFooter />
+    <GiveawayPopup />
   </div>
 </template>
 

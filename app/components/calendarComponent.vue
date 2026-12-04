@@ -6,6 +6,7 @@
       :selected-date="selectedDate"
       :today="today"
       :marked-dates="markedDates"
+      :holiday-dates="holidayDates"
       :loading="loading"
       @select="selectDate"
       @prev="goToPreviousMonth"
@@ -50,11 +51,20 @@
         />
       </div>
 
+      <div v-if="dayHolidayNotice" class="calendar__holiday" :class="{ 'calendar__holiday--closure': dayHolidayNotice.closure }">
+        <AppIcon name="sun" />
+        <div>
+          <p class="calendar__holiday-title">{{ dayHolidayNotice.title }}</p>
+          <p v-if="dayHolidayNotice.detail" class="calendar__holiday-detail">{{ dayHolidayNotice.detail }}</p>
+        </div>
+      </div>
+
       <AdminCalendarDayList
         v-if="viewMode === 'list'"
         :entries="dayEntries"
         :today="today"
         :loading="loading"
+        :employees="employees"
         @pay="startPayment"
         @comment="showComment"
       />
@@ -65,6 +75,7 @@
         :selected-date="selectedDate"
         :today="today"
         :loading="loading"
+        :employees="employees"
         @open="openEntry"
       />
     </div>
@@ -97,7 +108,7 @@
 </template>
 
 <script setup lang="ts">
-import type { Appointment, PauseTime } from "~/types/booking";
+import type { Appointment, Holiday, PauseTime, StaffEmployee } from "~/types/booking";
 
 const REFRESH_INTERVAL_MS = 60_000;
 
@@ -117,6 +128,10 @@ const scope = ref<"all" | "mine">("all");
 
 const appointments = ref<Appointment[]>([]);
 const pauseTimes = ref<PauseTime[]>([]);
+/** Urlaub im sichtbaren Monat – fehlte früher ganz im Kalender (Buchung war trotzdem gesperrt). */
+const holidays = ref<Holiday[]>([]);
+/** Namen für Spuren/Badges – Pausen liefern vom Backend nur die user_id. */
+const employees = ref<StaffEmployee[]>([]);
 const loading = ref(false);
 const loadError = ref("");
 
@@ -146,6 +161,47 @@ const markedDates = computed(() => {
   return dates;
 });
 
+const holidayDay = (holiday: Holiday) => String(holiday.date ?? "").slice(0, 10);
+
+const holidayDates = computed(() => {
+  const map = new Map<string, "holiday" | "closure">();
+  for (const holiday of holidays.value) {
+    if (holiday.status !== "approved") continue;
+    const day = holidayDay(holiday);
+    if (holiday.closure_group) map.set(day, "closure");
+    else if (!map.has(day)) map.set(day, "holiday");
+  }
+  return map;
+});
+
+const holidayName = (holiday: Holiday) => {
+  const employee = holiday.user ?? employees.value.find((candidate) => candidate.id === holiday.user_id);
+  return employee?.display_name || employee?.name || "Mitarbeiter";
+};
+
+const dayHolidayNotice = computed(() => {
+  const today = holidays.value.filter(
+    (holiday) => holidayDay(holiday) === selectedDate.value && holiday.status !== "rejected",
+  );
+  if (today.length === 0) return null;
+
+  const approved = today.filter((holiday) => holiday.status === "approved");
+  const pending = today.filter((holiday) => holiday.status === "pending");
+  const pendingText = pending.length ? `Antrag offen: ${pending.map(holidayName).join(", ")}` : "";
+
+  if (approved.some((holiday) => holiday.closure_group)) {
+    return { closure: true, title: "Betriebsferien – Salon geschlossen", detail: pendingText };
+  }
+  if (approved.length === 0) {
+    return { closure: false, title: "Urlaubsantrag", detail: pendingText };
+  }
+  return {
+    closure: false,
+    title: `Urlaub: ${approved.map(holidayName).join(", ")}`,
+    detail: pendingText,
+  };
+});
+
 const dayEntries = computed(() =>
   sortEntriesByStart(
     expandAppointmentSegments([
@@ -173,13 +229,17 @@ const load = async () => {
   const effectiveScope = isAdmin.value ? scope.value : "mine";
 
   try {
-    const [nextAppointments, nextPauses] = await Promise.all([
+    const ownId = effectiveScope === "mine" && user?.id ? user.id : undefined;
+    const [nextAppointments, nextPauses, nextHolidays] = await Promise.all([
       api.getBookees(start, end, { scope: effectiveScope }),
       // Nur der sichtbare Monat – wiederkehrende Pausen werden serverseitig für diesen Zeitraum aufgelöst.
-      api.getPauseTimes(effectiveScope === "mine" && user?.id ? user.id : undefined, start, end),
+      api.getPauseTimes(ownId, start, end),
+      // Urlaub darf den Kalender nicht blockieren, falls die Abfrage scheitert.
+      api.getHolidays({ start, end, user_id: ownId }).catch(() => [] as Holiday[]),
     ]);
     appointments.value = nextAppointments;
     pauseTimes.value = nextPauses;
+    holidays.value = nextHolidays;
   } catch (error) {
     if (await handleUnauthorized(error)) return;
     loadError.value = error instanceof Error ? error.message : "Termine konnten nicht geladen werden.";
@@ -314,8 +374,17 @@ const onVisibilityChange = () => {
   }
 };
 
+const loadEmployees = async () => {
+  try {
+    employees.value = await api.getEmployees();
+  } catch {
+    // Ohne Liste greifen die Namen aus den Terminen; der Kalender selbst soll nicht scheitern.
+  }
+};
+
 onMounted(async () => {
   calendarStore.setCurrentDate(selectedDate.value);
+  loadEmployees();
   await load();
   document.addEventListener("visibilitychange", onVisibilityChange);
   refreshTimer = setInterval(() => {
@@ -384,5 +453,41 @@ defineExpose({ refresh, loading });
   line-height: 1.6;
   color: #d4d4d4;
   overflow-wrap: anywhere;
+}
+
+.calendar__holiday {
+  display: flex;
+  gap: 0.625rem;
+  align-items: flex-start;
+  margin-bottom: 0.75rem;
+  padding: 0.75rem 0.875rem;
+  border: 1px solid rgba(96, 165, 250, 0.35);
+  border-radius: 0.75rem;
+  background-color: rgba(59, 130, 246, 0.1);
+  color: #bfdbfe;
+}
+
+.calendar__holiday :deep(svg) {
+  width: 1.125rem;
+  height: 1.125rem;
+  flex-shrink: 0;
+  margin-top: 0.0625rem;
+}
+
+.calendar__holiday--closure {
+  border-color: rgba(96, 165, 250, 0.6);
+  background-color: rgba(59, 130, 246, 0.2);
+}
+
+.calendar__holiday-title {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: #fff;
+}
+
+.calendar__holiday-detail {
+  margin-top: 0.125rem;
+  font-size: 0.75rem;
+  color: #bfdbfe;
 }
 </style>

@@ -38,13 +38,20 @@ export type IconName =
   | "folder"
   | "phone"
   | "message"
+  | "mail"
   | "close"
   | "refresh"
   | "cash"
   | "camera"
   | "offline"
   | "pause"
-  | "sun";
+  | "sun"
+  | "arrow-up"
+  | "arrow-down"
+  | "copy"
+  | "grip"
+  | "image"
+  | "zap";
 
 const ICONS: Record<IconName, { paths: string[]; circles?: [number, number, number][] }> = {
   calendar: {
@@ -124,6 +131,9 @@ const ICONS: Record<IconName, { paths: string[]; circles?: [number, number, numb
   message: {
     paths: ["M4 6a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H9l-5 4V6Z"],
   },
+  mail: {
+    paths: ["M4 6h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1Z", "m3.5 7 8.5 6 8.5-6"],
+  },
   close: {
     paths: ["M6 6l12 12M18 6 6 18"],
   },
@@ -147,6 +157,25 @@ const ICONS: Record<IconName, { paths: string[]; circles?: [number, number, numb
   sun: {
     paths: ["M12 3v2m0 14v2M3 12h2m14 0h2M5.6 5.6 7 7m10 10 1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4"],
     circles: [[12, 12, 4]],
+  },
+  "arrow-up": {
+    paths: ["M12 19V5m0 0-6 6m6-6 6 6"],
+  },
+  "arrow-down": {
+    paths: ["M12 5v14m0 0-6-6m6 6 6-6"],
+  },
+  copy: {
+    paths: ["M9 9h10v11H9V9Z", "M15 9V4H5v11h4"],
+  },
+  grip: {
+    paths: ["M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01"],
+  },
+  image: {
+    paths: ["M4 5h16v14H4V5Z", "m4 16 5-5 4 4 2-2 5 5"],
+    circles: [[15.5, 9, 1.5]],
+  },
+  zap: {
+    paths: ["M13 3 5 14h6l-1 7 8-11h-6l1-7Z"],
   },
 };
 

@@ -1,4 +1,4 @@
-import type { Appointment, PauseTime } from "~/types/booking";
+import type { Appointment, PauseTime, StaffEmployee } from "~/types/booking";
 
 export type CalendarEntry = Appointment | PauseTime;
 
@@ -29,11 +29,24 @@ export const employeeLaneColor = (employeeId?: number | null): string => {
   return EMPLOYEE_LANE_COLORS[employeeId % EMPLOYEE_LANE_COLORS.length]!;
 };
 
+export type EmployeeLookup = ReadonlyMap<number, StaffEmployee>;
+
+const staffDisplayName = (employee?: StaffEmployee | null): string =>
+  employee?.display_name || employee?.staff_name || employee?.name || "";
+
+/**
+ * Name eines Mitarbeiters für Kalender-Spuren und Badges. Pausen bringen vom Backend nur die
+ * `user_id` mit, Termine das `employee`-Objekt – deshalb zuerst das Objekt, dann die
+ * Mitarbeiterliste (`/employees/list`) und erst ganz zuletzt die ID als Notlösung.
+ */
 export const employeeLaneLabel = (
   employee?: Appointment["employee"],
   employeeId?: number | null,
+  lookup?: EmployeeLookup,
 ): string =>
-  employee?.display_name || employee?.staff_name || employee?.name || `Barber #${employeeId ?? "?"}`;
+  staffDisplayName(employee) ||
+  (employeeId ? staffDisplayName(lookup?.get(employeeId)) : "") ||
+  `Barber #${employeeId ?? "?"}`;
 
 export const isPauseEntry = (entry: CalendarEntry): entry is PauseTime => entry.type === "pause";
 

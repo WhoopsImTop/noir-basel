@@ -228,7 +228,9 @@
       "infoText": "You can combine several services. The duration shown is indicative only. Changes and cancellations are governed by our terms.",
       "loadingData": "Loading services…",
       "errorLoad": "Services could not be loaded.",
-      "nextCta": "Continue"
+      "nextCta": "Continue",
+      "noServicesForEmployee": "This barber currently offers no services online.",
+      "summary": "{minutes} min · {price}"
     },
     "selectBarber": {
       "seoTitle": "NOIR BASEL – Choose a stylist",
@@ -316,7 +318,13 @@
       "voucherSuccess": "Voucher «{name}» applied",
       "voucherInvalid": "Voucher invalid or not redeemable",
       "voucherRateLimit": "Too many attempts. Please wait a minute and try again.",
-      "voucherNeedEmail": "Please enter your email first, then apply the voucher."
+      "voucherNeedEmail": "Please enter your email first, then apply the voucher.",
+      "newsletterCheckbox": "I'd like to receive occasional news and offers from NOIR BASEL by email. Unsubscribe anytime via the link in every email.",
+      "rememberMe": "Remember my details on this device – faster next time",
+      "returningTitle": "Your details",
+      "returningEdit": "Change",
+      "returningHint": "Saved on this device.",
+      "moreDetails": "More details (optional)"
     },
     "success": {
       "seoTitle": "NOIR BASEL – Booking confirmed",
@@ -392,6 +400,33 @@
       "confirmButton": "Reschedule appointment",
       "processing": "Saving…",
       "homeCta": "Back to home"
+    },
+    "steps": {
+      "service": "Service",
+      "barber": "Stylist",
+      "date": "Time",
+      "details": "Details",
+      "progress": "Step {current} of {total}"
+    },
+    "welcomeBack": {
+      "title": "Welcome back, {name}",
+      "lastBooked": "Last booked",
+      "withEmployee": "with {name}",
+      "rebook": "Book again",
+      "rebookHint": "Same services, same stylist – you only pick the time.",
+      "forget": "Not you? Forget my details",
+      "forgotten": "Your details were removed from this device."
+    },
+    "upsell": {
+      "heading": "Goes well with",
+      "intro": "Would you like to add something? Many guests combine their appointment with one of these services.",
+      "add": "Add",
+      "added": "Added",
+      "extraMinutes": "+{n} min",
+      "continue": "Continue",
+      "skip": "Continue without extras",
+      "back": "Change selection",
+      "selection": "Your selection"
     }
   },
   "pages": {
@@ -481,5 +516,13 @@
       "frNotice": "La politique de confidentialité complète ci-dessous est fournie en allemand comme version faisant foi. Pour un résumé en français, veuillez nous contacter.",
       "itNotice": "L'informativa sulla privacy completa di seguito è fornita in tedesco come versione vincolante. Per un riepilogo in italiano, contattateci."
     }
+  },
+  "giveaway": {
+    "eyebrow": "Giveaway",
+    "title": "XXL giveaway – prizes worth CHF 3'668.–",
+    "description": "Enter on Instagram. Open until 31.12.2026.",
+    "cta": "Enter now",
+    "close": "Close giveaway",
+    "imageAlt": "NOIR BASEL XXL giveaway: iPhone, De'Longhi espresso machine, Xiaomi e-scooter, AirPods and Stanley cups"
   }
 }

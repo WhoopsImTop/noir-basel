@@ -11,21 +11,29 @@ export default defineNuxtConfig({
   compatibilityDate: "2025-07-15",
   ssr: true,
 
+  // Der Admin-Bereich wird nur im Browser gerendert: Er braucht kein SEO, und seine Inhalte
+  // hängen vom Login und von lokal gespeicherten Daten ab. Vorgerendertes HTML wäre dort
+  // immer "leer" und würde beim Start im Browser nicht passen (Hydration-Mismatch).
+  // Die öffentlichen Seiten bleiben statisch vorgerendert (schnell, gut für Google).
+  routeRules: {
+    "/admin": { ssr: false },
+    "/admin/**": { ssr: false },
+  },
+
   nitro: {
     preset: "static",
     prerender: {
       crawlLinks: true,
       failOnError: false,
-      ignore: ["/404", "/200"],
     },
   },
 
   hooks: {
     // `public/.htaccess` leitet jede unbekannte URL (z. B. `/admin/bookees/9472` beim
-    // direkten Aufruf im Browser) serverseitig auf `/200.html` um, damit das
-    // clientseitige Routing die Seite danach auflösen kann. Der "static"-Preset von
-    // Nitro erzeugt diese Fallback-Datei aber nicht von selbst — ohne sie liefert
-    // Apache für jede nicht vorab gerenderte Route einen eigenen Fehler statt der App.
+    // direkten Aufruf im Browser) serverseitig auf `/200.html` um. Nuxt erzeugt dafür
+    // beim `nuxt generate` selbst eine neutrale SPA-Hülle (200.html/404.html), die jede
+    // Route im Browser rendern kann. Nur falls sie fehlt, wird die Startseite kopiert —
+    // die passt aber nicht zu anderen Routen und ist deshalb nur eine Notlösung.
     async "nitro:init"(nitro) {
       nitro.hooks.hook("prerender:done", async () => {
         const { publicDir } = nitro.options.output;
@@ -33,10 +41,12 @@ export default defineNuxtConfig({
         if (!existsSync(indexHtml)) return;
 
         const html = await readFile(indexHtml, "utf-8");
-        await Promise.all([
-          writeFile(join(publicDir, "200.html"), html),
-          writeFile(join(publicDir, "404.html"), html),
-        ]);
+        await Promise.all(
+          ["200.html", "404.html"]
+            .map((file) => join(publicDir, file))
+            .filter((file) => !existsSync(file))
+            .map((file) => writeFile(file, html)),
+        );
       });
     },
   },

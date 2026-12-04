@@ -96,6 +96,13 @@
           <AppField v-model="toDate" label="Bis" type="date" />
         </div>
 
+        <AppSwitch
+          v-if="isAdmin"
+          v-model="companyClosure"
+          label="Betriebsferien"
+          hint="Alle Mitarbeiter haben frei und der Salon ist geschlossen – Online-Buchungen sind in dieser Zeit gesperrt."
+        />
+
         <p v-if="needsEmployeePick" class="oh__hint">
           Zum Eintragen bitte oben einen Mitarbeiter wählen.
         </p>
@@ -108,7 +115,7 @@
             :loading="savingHoliday"
             @click="saveHoliday"
           >
-            {{ isAdmin ? "Urlaub speichern" : "Antrag senden" }}
+            {{ companyClosure ? "Betriebsferien speichern" : isAdmin ? "Urlaub speichern" : "Antrag senden" }}
           </AppButton>
         </div>
       </AppSection>
@@ -117,14 +124,32 @@
         <AppSkeleton v-if="loadingHolidays" :lines="2" variant="card" label="Urlaube werden geladen" />
 
         <EmptyState
-          v-else-if="actionHolidays.length === 0"
+          v-else-if="personalHolidays.length === 0 && closureEntries.length === 0"
           title="Keine offenen oder kommenden Urlaubstage"
           body="Über den Kalender oben lassen sich neue Tage eintragen."
         />
 
         <template v-else>
           <ListRow
-            v-for="holiday in actionHolidays"
+            v-for="closure in closureEntries"
+            :key="`closure-${closure.group}`"
+            :title="closure.title"
+            :subtitle="closure.subtitle"
+          >
+            <template #trailing>
+              <AppIconButton
+                v-if="isAdmin"
+                label="Betriebsferien löschen"
+                danger
+                :disabled="busyHolidayId === closure.firstId"
+                @click="deleteClosure(closure)"
+              >
+                <AppIcon name="trash" />
+              </AppIconButton>
+            </template>
+          </ListRow>
+          <ListRow
+            v-for="holiday in personalHolidays"
             :key="holiday.id"
             :title="formatDay(holiday.date)"
             :subtitle="holidaySubtitle(holiday)"
@@ -172,7 +197,7 @@
           v-for="appointment in conflictingAppointments || []"
           :key="appointment.id"
           v-model="appointment.selected"
-          :label="`${formatDay(appointment.date)} um ${appointment.time} Uhr`"
+          :label="`${formatDay(appointment.date)} um ${String(appointment.time).slice(0, 5)} Uhr${appointment.employee ? ` · ${appointment.employee.display_name || appointment.employee.name}` : ''}`"
           :hint="appointment.customer?.name"
         />
       </div>
@@ -243,9 +268,39 @@ const calendarMonthLabel = computed(
   () => `${MONTH_NAMES[calendarCursor.value.getMonth()]} ${calendarCursor.value.getFullYear()}`,
 );
 
+const companyClosure = ref(false);
+
 const needsEmployeePick = computed(
-  () => isAdmin.value && !filterEmployeeId.value && employees.value.length > 1,
+  () => isAdmin.value && !companyClosure.value && !filterEmployeeId.value && employees.value.length > 1,
 );
+
+/** Eigener Urlaub (ohne Betriebsferien) – Betriebsferien werden darunter zusammengefasst. */
+const personalHolidays = computed(() => actionHolidays.value.filter((holiday) => !holiday.closure_group));
+
+const closureEntries = computed(() => {
+  const groups = new Map();
+  for (const holiday of holidays.value) {
+    if (!holiday.closure_group) continue;
+    const day = isoOf(holiday.date);
+    if (!day) continue;
+    const group = groups.get(holiday.closure_group) ?? { group: holiday.closure_group, firstId: holiday.id, days: new Set(), people: new Set() };
+    group.days.add(day);
+    group.people.add(holiday.user_id);
+    groups.set(holiday.closure_group, group);
+  }
+  return [...groups.values()]
+    .map((group) => {
+      const days = [...group.days].sort();
+      return { ...group, from: days[0], to: days[days.length - 1] };
+    })
+    .filter((group) => group.to >= today)
+    .sort((a, b) => a.from.localeCompare(b.from))
+    .map((group) => ({
+      ...group,
+      title: group.from === group.to ? formatDay(group.from) : `${formatDay(group.from)} – ${formatDay(group.to)}`,
+      subtitle: `Betriebsferien · ${group.people.size} Mitarbeiter`,
+    }));
+});
 
 const holidayByDate = computed(() => {
   const map = new Map();
@@ -427,15 +482,31 @@ const saveHoliday = async () => {
     return;
   }
 
+  if (companyClosure.value) {
+    const range = toDate.value && toDate.value !== fromDate.value
+      ? `${formatDay(fromDate.value)} – ${formatDay(toDate.value)}`
+      : formatDay(fromDate.value);
+    const ok = await confirm({
+      title: "Betriebsferien eintragen?",
+      body: `${range}: Alle aktiven Mitarbeiter bekommen Urlaub, Online-Buchungen sind gesperrt. Bestehende Termine werden danach angezeigt.`,
+      confirmLabel: "Eintragen",
+    });
+    if (!ok) return;
+  }
+
   savingHoliday.value = true;
   try {
-    const options =
-      isAdmin.value && filterEmployeeId.value
+    const options = companyClosure.value
+      ? { all_employees: true }
+      : isAdmin.value && filterEmployeeId.value
         ? { user_id: Number(filterEmployeeId.value) }
         : undefined;
     const data = await api.createHoliday(fromDate.value, toDate.value || fromDate.value, options);
 
-    toast.success(isAdmin.value ? "Urlaub gespeichert." : "Urlaubsantrag eingereicht.");
+    toast.success(
+      companyClosure.value ? "Betriebsferien gespeichert." : isAdmin.value ? "Urlaub gespeichert." : "Urlaubsantrag eingereicht.",
+    );
+    companyClosure.value = false;
     clearHolidaySelection();
     await fetchHolidays();
 
@@ -497,6 +568,27 @@ const deleteHoliday = async (id) => {
     toast.success("Urlaub gelöscht.");
   } catch (error) {
     toast.fromError(error, "Urlaub konnte nicht gelöscht werden.");
+  } finally {
+    busyHolidayId.value = null;
+  }
+};
+
+const deleteClosure = async (closure) => {
+  const ok = await confirm({
+    title: "Betriebsferien löschen?",
+    body: `${closure.title}: Der Urlaub wird für alle ${closure.people.size} Mitarbeiter entfernt. Eigener Urlaub bleibt bestehen.`,
+    confirmLabel: "Löschen",
+    danger: true,
+  });
+  if (!ok) return;
+
+  busyHolidayId.value = closure.firstId;
+  try {
+    await api.deleteHoliday(closure.firstId);
+    await fetchHolidays();
+    toast.success("Betriebsferien gelöscht.");
+  } catch (error) {
+    toast.fromError(error, "Betriebsferien konnten nicht gelöscht werden.");
   } finally {
     busyHolidayId.value = null;
   }

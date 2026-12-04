@@ -82,6 +82,7 @@ const adminLinks: { to: string; label: string; hint: string; icon: IconName }[] 
   { to: "/admin/services", label: "Leistungen", hint: "Preise, Dauer, Preisanpassungen", icon: "list" },
   { to: "/admin/categories", label: "Kategorien", hint: "Gruppierung der Leistungen", icon: "folder" },
   { to: "/admin/vouchers", label: "Gutscheine", hint: "Codes und Einlösungen", icon: "tag" },
+  { to: "/admin/newsletter", label: "Newsletter", hint: "E-Mail an alle Kund:innen", icon: "mail" },
   { to: "/admin/reporting/statistics", label: "Statistiken", hint: "Umsatz und Top-Leistungen", icon: "chart" },
 ];
 

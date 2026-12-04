@@ -14,6 +14,7 @@
         :key="entryKey(entry)"
         :entry="entry"
         :today="today"
+        :employee-lookup="employeeLookup"
         @pay="emit('pay', $event)"
         @comment="emit('comment', $event)"
       />
@@ -22,13 +23,16 @@
 </template>
 
 <script setup lang="ts">
-import type { Appointment, PauseTime } from "~/types/booking";
+import type { Appointment, PauseTime, StaffEmployee } from "~/types/booking";
 
-defineProps<{
+const props = defineProps<{
   entries: (Appointment | PauseTime)[];
   today: string;
   loading?: boolean;
+  employees?: StaffEmployee[];
 }>();
+
+const employeeLookup = computed(() => new Map((props.employees ?? []).map((employee) => [employee.id, employee])));
 
 const emit = defineEmits<{
   pay: [Appointment];

@@ -228,7 +228,9 @@
       "infoText": "Vous pouvez combiner plusieurs prestations. La durée affichée est indicative. Les modifications et annulations sont régies par nos conditions générales.",
       "loadingData": "Chargement des prestations…",
       "errorLoad": "Les prestations n'ont pas pu être chargées.",
-      "nextCta": "Continuer"
+      "nextCta": "Continuer",
+      "noServicesForEmployee": "Ce barbier ne propose actuellement aucune prestation en ligne.",
+      "summary": "{minutes} min · {price}"
     },
     "selectBarber": {
       "seoTitle": "NOIR BASEL – Choisir un styliste",
@@ -316,7 +318,13 @@
       "voucherSuccess": "Code promo « {name} » appliqué",
       "voucherInvalid": "Code promo invalide ou non utilisable",
       "voucherRateLimit": "Trop de tentatives. Veuillez patienter une minute et réessayer.",
-      "voucherNeedEmail": "Veuillez d'abord saisir votre e-mail, puis appliquer le code promo."
+      "voucherNeedEmail": "Veuillez d'abord saisir votre e-mail, puis appliquer le code promo.",
+      "newsletterCheckbox": "J'aimerais recevoir de temps en temps des nouvelles et offres de NOIR BASEL par e-mail. Désinscription à tout moment via le lien dans chaque e-mail.",
+      "rememberMe": "Mémoriser mes coordonnées sur cet appareil – plus rapide la prochaine fois",
+      "returningTitle": "Vos coordonnées",
+      "returningEdit": "Modifier",
+      "returningHint": "Enregistrées sur cet appareil.",
+      "moreDetails": "Autres informations (facultatif)"
     },
     "success": {
       "seoTitle": "NOIR BASEL – Réservation confirmée",
@@ -392,6 +400,33 @@
       "confirmButton": "Reporter le rendez-vous",
       "processing": "Enregistrement…",
       "homeCta": "Retour à l'accueil"
+    },
+    "steps": {
+      "service": "Prestation",
+      "barber": "Styliste",
+      "date": "Rendez-vous",
+      "details": "Coordonnées",
+      "progress": "Étape {current} sur {total}"
+    },
+    "welcomeBack": {
+      "title": "Bon retour, {name}",
+      "lastBooked": "Dernière réservation",
+      "withEmployee": "avec {name}",
+      "rebook": "Réserver à nouveau",
+      "rebookHint": "Mêmes prestations, même styliste – il ne reste qu'à choisir l'heure.",
+      "forget": "Pas vous ? Oublier mes coordonnées",
+      "forgotten": "Vos coordonnées ont été supprimées de cet appareil."
+    },
+    "upsell": {
+      "heading": "Va bien avec",
+      "intro": "Souhaitez-vous ajouter quelque chose ? Beaucoup combinent leur rendez-vous avec l'une de ces prestations.",
+      "add": "Ajouter",
+      "added": "Ajouté",
+      "extraMinutes": "+{n} min",
+      "continue": "Continuer",
+      "skip": "Continuer sans extra",
+      "back": "Modifier la sélection",
+      "selection": "Votre sélection"
     }
   },
   "pages": {
@@ -481,5 +516,13 @@
       "frNotice": "La politique de confidentialité complète ci-dessous est fournie en allemand comme version faisant foi pour la Suisse. Pour un résumé en français, veuillez nous contacter.",
       "itNotice": "L'informativa sulla privacy completa di seguito è fornita in tedesco come versione vincolante per la Svizzera. Per un riepilogo in italiano, contattateci."
     }
+  },
+  "giveaway": {
+    "eyebrow": "Concours",
+    "title": "Concours XXL – des prix d'une valeur de CHF 3'668.–",
+    "description": "Participez sur Instagram. Jusqu'au 31.12.2026.",
+    "cta": "Participer maintenant",
+    "close": "Fermer le concours",
+    "imageAlt": "Concours XXL NOIR BASEL : iPhone, machine à espresso De'Longhi, trottinette électrique Xiaomi, AirPods et gobelets Stanley"
   }
 }

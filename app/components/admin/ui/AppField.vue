@@ -50,7 +50,7 @@
 </template>
 
 <script setup lang="ts">
-type FieldType = "text" | "email" | "tel" | "password" | "number" | "date" | "time" | "url" | "search";
+type FieldType = "text" | "email" | "tel" | "password" | "number" | "date" | "time" | "datetime-local" | "url" | "search";
 
 const props = withDefaults(
   defineProps<{

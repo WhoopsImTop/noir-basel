@@ -529,6 +529,107 @@
       Anliegens). Zwingende gesetzliche Bestimmungen &ndash; insbesondere
       gesetzliche Aufbewahrungsfristen &ndash; bleiben unber&uuml;hrt.
     </p>
+    <h3 class="text-neutral-200 text-2xl uppercase font-bold mt-3">
+      Online-Terminbuchung
+    </h3>
+    <p>
+      Wenn Sie über diese Website einen Termin buchen, verarbeiten wir die
+      Angaben, die Sie dabei machen: Vor- und Nachname, E-Mail-Adresse,
+      Mobilnummer, die gewählten Leistungen, die gewünschte Mitarbeiterin bzw.
+      den gewünschten Mitarbeiter sowie Datum und Uhrzeit des Termins. Freiwillig
+      können Sie zusätzlich Ihr Geburtsdatum, Ihren Instagram-Namen und eine
+      Anmerkung angeben. Ihr Geburtsdatum speichern wir verschlüsselt.
+    </p>
+    <p>
+      Wir nutzen diese Daten, um Ihren Termin zu planen, durchzuführen und zu
+      verwalten, und legen dafür ein Kundenkonto an, über das wir auch Ihre
+      früheren Termine zuordnen. Die Verarbeitung erfolgt auf Grundlage von
+      Art. 6 Abs. 1 lit. b DSGVO. Die freiwilligen Angaben verarbeiten wir auf
+      Grundlage Ihrer Einwilligung (Art. 6 Abs. 1 lit. a DSGVO), die Sie
+      jederzeit widerrufen können.
+    </p>
+    <p>
+      Die Daten bleiben gespeichert, bis Sie uns zur Löschung auffordern oder der
+      Zweck für die Speicherung entfällt. Gesetzliche Aufbewahrungsfristen,
+      insbesondere für steuerrelevante Unterlagen, bleiben unberührt.
+    </p>
+    <h4 class="text-neutral-200 text-xl uppercase font-bold">
+      E-Mails zu Ihrem Termin
+    </h4>
+    <p>
+      Nach der Buchung erhalten Sie eine Bestätigung per E-Mail mit Links zum
+      Verschieben oder Absagen, vor dem Termin eine Erinnerung und bei Änderungen
+      oder Absagen eine Mitteilung. Diese E-Mails sind Teil der Terminabwicklung
+      (Art. 6 Abs. 1 lit. b DSGVO) und werden unabhängig von einer
+      Newsletter-Anmeldung versendet.
+    </p>
+    <p>
+      Einige Stunden nach Ihrem Termin bitten wir Sie gegebenenfalls per E-Mail
+      um eine Bewertung, höchstens einmal innerhalb von mehreren Monaten. Der
+      Link in dieser E-Mail führt zu einer externen Bewertungsplattform (z.&nbsp;B.
+      Google); dort gelten die Datenschutzbestimmungen des jeweiligen Anbieters.
+      Rechtsgrundlage ist unser berechtigtes Interesse an Rückmeldungen zu
+      unseren Leistungen (Art. 6 Abs. 1 lit. f DSGVO). Sie können dem jederzeit
+      widersprechen, z.&nbsp;B. per E-Mail an info@noir-basel.com.
+    </p>
+    <h3 class="text-neutral-200 text-2xl uppercase font-bold mt-3">
+      Speicherung Ihrer Angaben auf Ihrem Gerät (&bdquo;Angaben merken&ldquo;)
+    </h3>
+    <p>
+      Bei der Online-Buchung können Sie die Option &bdquo;Angaben merken&ldquo;
+      wählen. Dann speichern wir im lokalen Speicher Ihres Browsers (Local
+      Storage) Ihren Namen, Ihre E-Mail-Adresse und Ihre Mobilnummer sowie die
+      Leistungen, die Mitarbeiterin bzw. den Mitarbeiter und das Datum Ihrer
+      letzten Buchung. So müssen Sie Ihre Angaben bei der nächsten Buchung nicht
+      erneut eingeben und können Ihren letzten Termin mit einem Klick erneut
+      buchen.
+    </p>
+    <p>
+      Diese Angaben bleiben ausschließlich auf Ihrem Gerät. Sie werden erst dann
+      an uns übermittelt, wenn Sie eine weitere Buchung abschicken. Sie können
+      sie jederzeit über &bdquo;Angaben vergessen&ldquo; auf der Buchungsseite
+      oder durch Löschen Ihrer Browserdaten entfernen. Wenn Sie die Option bei
+      einer Buchung abwählen, werden bereits gespeicherte Angaben gelöscht.
+    </p>
+    <p>
+      Die Speicherung erfolgt auf Grundlage Ihrer Einwilligung (Art. 6 Abs. 1
+      lit. a DSGVO). Sie ist für diese von Ihnen ausdrücklich gewünschte Funktion
+      unbedingt erforderlich (&sect; 25 Abs. 2 Nr. 2 TDDDG).
+    </p>
+    <h3 class="text-neutral-200 text-2xl uppercase font-bold mt-3">
+      Newsletter und automatische E-Mails
+    </h3>
+    <p>
+      Wenn Sie bei der Buchung eingewilligt haben, senden wir Ihnen gelegentlich
+      Neuigkeiten und Angebote von NOIR BASEL per E-Mail. Mit derselben
+      Einwilligung erhalten Sie auch automatische E-Mails, zum Beispiel eine
+      Erinnerung, wenn Ihr letzter Besuch länger zurückliegt und Sie noch keinen
+      neuen Termin gebucht haben, oder einen Gruß zu Ihrem Geburtstag, sofern
+      Sie Ihr Geburtsdatum angegeben haben.
+    </p>
+    <p>
+      Dafür verarbeiten wir Ihre E-Mail-Adresse, Ihren Namen, das Datum Ihres
+      letzten Besuchs und gegebenenfalls Ihr Geburtsdatum. Wir speichern
+      außerdem, wann und wo Sie eingewilligt haben und welche E-Mails wir Ihnen
+      gesendet haben, um die Einwilligung nachweisen zu können. Wir werten nicht
+      aus, ob oder wann Sie unsere E-Mails öffnen oder Links darin anklicken.
+      Bilder in den E-Mails werden von unserem Server geladen; dabei wird, wie
+      bei jedem Seitenaufruf, Ihre IP-Adresse in den Server-Log-Dateien erfasst.
+    </p>
+    <p>
+      Rechtsgrundlage ist Ihre Einwilligung (Art. 6 Abs. 1 lit. a DSGVO).
+      Kundinnen und Kunden, die bereits vor Einführung dieser Einwilligung bei
+      uns gebucht haben, informieren wir über eigene, ähnliche Leistungen auf
+      Grundlage unseres berechtigten Interesses an Direktwerbung (Art. 6 Abs. 1
+      lit. f DSGVO).
+    </p>
+    <p>
+      Sie können sich jederzeit über den Abmeldelink in jeder E-Mail oder per
+      E-Mail an info@noir-basel.com abmelden. Danach erhalten Sie weder
+      Newsletter noch automatische E-Mails; E-Mails zu Ihren Terminen erhalten
+      Sie weiterhin. Die Rechtmäßigkeit der bis zur Abmeldung erfolgten
+      Verarbeitung bleibt unberührt.
+    </p>
     <h2 class="text-neutral-200 text-4xl uppercase font-bold mt-4">
       5. Plugins und Tools
     </h2>

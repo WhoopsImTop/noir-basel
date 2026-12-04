@@ -1,5 +1,7 @@
 <template>
   <section class="booking-shell px-4 mx-auto max-w-[700px] pb-16 pt-32 sm:pt-36 md:pb-20 md:pt-40">
+    <BookingSteps :current="4" />
+
     <p v-if="errorMessage" class="mb-4 border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-100">
       {{ errorMessage }}
     </p>
@@ -25,106 +27,138 @@
       <hr class="my-3 border-neutral-800" />
 
       <form class="grid grid-cols-1 gap-4" @submit.prevent="submitBooking">
-        <div class=" grid grid-cols-2 md:flex items-stretch gap-4 md:flex-row">
-          <label class="w-full md:w-1/2" for="booking-first-name">
-            <span class="text-sm text-neutral-100">{{ t("bookingFlow.customer.firstName") }}</span>
-            <input
-              id="booking-first-name"
-              v-model.trim="form.firstName"
-              type="text"
-              name="given-name"
-              autocomplete="given-name"
-              class="mt-1 w-full  border border-neutral-800 bg-[#0A0A0A]/85 p-2 text-sm text-neutral-100"
-              required
-            />
-          </label>
-          <label class="w-full md:w-1/2" for="booking-last-name">
-            <span class="text-sm text-neutral-100">{{ t("bookingFlow.customer.lastName") }}</span>
-            <input
-              id="booking-last-name"
-              v-model.trim="form.lastName"
-              type="text"
-              name="family-name"
-              autocomplete="family-name"
-              class="mt-1 w-full  border border-neutral-800 bg-[#0A0A0A]/85 p-2 text-sm text-neutral-100"
-              required
-            />
-          </label>
+        <div
+          v-if="returning && !editingDetails"
+          class="flex items-start justify-between gap-3 border border-neutral-800 bg-neutral-900/40 p-4"
+        >
+          <div class="min-w-0">
+            <p class="text-[11px] uppercase tracking-[0.14em] text-neutral-500">{{ t("bookingFlow.customer.returningTitle") }}</p>
+            <p class="mt-1 text-sm font-medium text-neutral-100">{{ form.firstName }} {{ form.lastName }}</p>
+            <p class="mt-0.5 break-all text-sm text-neutral-300">{{ form.email }}</p>
+            <p class="text-sm text-neutral-300">{{ displayPhone }}</p>
+            <p class="mt-2 text-xs text-neutral-500">{{ t("bookingFlow.customer.returningHint") }}</p>
+          </div>
+          <button
+            type="button"
+            class="shrink-0 border border-neutral-500 px-3 py-1.5 text-xs uppercase tracking-[0.14em] text-neutral-100 hover:border-neutral-300"
+            @click="editingDetails = true"
+          >
+            {{ t("bookingFlow.customer.returningEdit") }}
+          </button>
         </div>
 
-        <div class="flex flex-col items-stretch gap-4 md:flex-row">
-          <label class="w-full md:w-1/2" for="booking-email">
-            <span class="text-sm text-neutral-100">{{ t("bookingFlow.customer.email") }}</span>
-            <input
-              id="booking-email"
-              v-model.trim="form.email"
-              type="email"
-              name="email"
-              autocomplete="email"
-              class="mt-1 w-full  border border-neutral-800 bg-[#0A0A0A]/85 p-2 text-sm text-neutral-100"
-              required
-            />
-            <span
-              v-if="form.email && !isEmailValid(form.email)"
-              class="mt-1 inline-block  bg-red-900/80 px-2 py-1 text-xs text-red-200"
-            >
-              {{ t("bookingFlow.customer.emailInvalidHint") }}
-            </span>
-          </label>
-          <div class="w-full md:w-1/2">
-            <span class="text-sm text-neutral-100">{{ t("bookingFlow.customer.phone") }}</span>
-            <div class="mt-1 grid grid-cols-8 gap-2">
-              <select
-                v-model="form.countryCode"
-                class="col-span-2  border border-neutral-800 bg-[#0A0A0A]/85 p-2 text-sm text-neutral-100"
-              >
-                <option value="+41">+41 (CH)</option>
-                <option value="+49">+49 (DE)</option>
-                <option value="+33">+33 (FR)</option>
-                <option value="+39">+39 (IT)</option>
-                <option value="+43">+43 (AT)</option>
-              </select>
+        <template v-else>
+          <div class=" grid grid-cols-2 md:flex items-stretch gap-4 md:flex-row">
+            <label class="w-full md:w-1/2" for="booking-first-name">
+              <span class="text-sm text-neutral-100">{{ t("bookingFlow.customer.firstName") }}</span>
               <input
-                v-model.trim="form.phone"
-                type="tel"
-                name="phone"
-                autocomplete="tel-national"
-                inputmode="tel"
-                placeholder="79 123 45 67"
-                class="col-span-6 w-full  border border-neutral-800 bg-[#0A0A0A]/85 p-2 text-sm text-neutral-100"
-                :aria-invalid="form.phone && !normalizedPhonePreview ? 'true' : undefined"
+                id="booking-first-name"
+                v-model.trim="form.firstName"
+                type="text"
+                name="given-name"
+                autocomplete="given-name"
+                class="mt-1 w-full  border border-neutral-800 bg-[#0A0A0A]/85 p-2 text-sm text-neutral-100"
                 required
               />
-            </div>
-            <span
-              v-if="form.phone && !normalizedPhonePreview"
-              class="mt-1 inline-block  bg-red-900/80 px-2 py-1 text-xs text-red-200"
-            >
-              {{ t("bookingFlow.customer.phoneInvalidHint") }}
-            </span>
+            </label>
+            <label class="w-full md:w-1/2" for="booking-last-name">
+              <span class="text-sm text-neutral-100">{{ t("bookingFlow.customer.lastName") }}</span>
+              <input
+                id="booking-last-name"
+                v-model.trim="form.lastName"
+                type="text"
+                name="family-name"
+                autocomplete="family-name"
+                class="mt-1 w-full  border border-neutral-800 bg-[#0A0A0A]/85 p-2 text-sm text-neutral-100"
+                required
+              />
+            </label>
           </div>
-        </div>
 
-        <div class="md:flex grid grid-cols-2 items-stretch gap-4 md:flex-row">
-          <label class="w-full md:w-1/2" for="booking-birthday">
-            <span class="text-sm text-neutral-100">{{ t("bookingFlow.customer.birthday") }}</span>
-            <input
-              id="booking-birthday"
-              v-model.trim="form.birthday"
-              type="date"
-              class="mt-1 w-full  border border-neutral-800 bg-[#0A0A0A]/85 p-2 text-sm text-neutral-100"
-            />
-          </label>
-          <label class="w-full md:w-1/2" for="booking-instagram">
-            <span class="text-sm text-neutral-100">{{ t("bookingFlow.customer.instagram") }}</span>
-            <input
-              id="booking-instagram"
-              v-model.trim="form.instagram"
-              type="text"
-              class="mt-1 w-full  border border-neutral-800 bg-[#0A0A0A]/85 p-2 text-sm text-neutral-100"
-            />
-          </label>
-        </div>
+          <div class="flex flex-col items-stretch gap-4 md:flex-row">
+            <label class="w-full md:w-1/2" for="booking-email">
+              <span class="text-sm text-neutral-100">{{ t("bookingFlow.customer.email") }}</span>
+              <input
+                id="booking-email"
+                v-model.trim="form.email"
+                type="email"
+                name="email"
+                autocomplete="email"
+                class="mt-1 w-full  border border-neutral-800 bg-[#0A0A0A]/85 p-2 text-sm text-neutral-100"
+                required
+              />
+              <span
+                v-if="form.email && !isEmailValid(form.email)"
+                class="mt-1 inline-block  bg-red-900/80 px-2 py-1 text-xs text-red-200"
+              >
+                {{ t("bookingFlow.customer.emailInvalidHint") }}
+              </span>
+            </label>
+            <div class="w-full md:w-1/2">
+              <span class="text-sm text-neutral-100">{{ t("bookingFlow.customer.phone") }}</span>
+              <div class="mt-1 grid grid-cols-8 gap-2">
+                <select
+                  v-model="form.countryCode"
+                  class="col-span-2  border border-neutral-800 bg-[#0A0A0A]/85 p-2 text-sm text-neutral-100"
+                >
+                  <option value="+41">+41 (CH)</option>
+                  <option value="+49">+49 (DE)</option>
+                  <option value="+33">+33 (FR)</option>
+                  <option value="+39">+39 (IT)</option>
+                  <option value="+43">+43 (AT)</option>
+                </select>
+                <input
+                  v-model.trim="form.phone"
+                  type="tel"
+                  name="phone"
+                  autocomplete="tel-national"
+                  inputmode="tel"
+                  placeholder="79 123 45 67"
+                  class="col-span-6 w-full  border border-neutral-800 bg-[#0A0A0A]/85 p-2 text-sm text-neutral-100"
+                  :aria-invalid="form.phone && !normalizedPhonePreview ? 'true' : undefined"
+                  required
+                />
+              </div>
+              <span
+                v-if="form.phone && !normalizedPhonePreview"
+                class="mt-1 inline-block  bg-red-900/80 px-2 py-1 text-xs text-red-200"
+              >
+                {{ t("bookingFlow.customer.phoneInvalidHint") }}
+              </span>
+            </div>
+          </div>
+        </template>
+
+        <details class="group border border-neutral-800 bg-[#0A0A0A]/40">
+          <summary
+            class="flex cursor-pointer list-none items-center justify-between px-3 py-2.5 text-sm text-neutral-300 marker:content-none [&::-webkit-details-marker]:hidden"
+          >
+            {{ t("bookingFlow.customer.moreDetails") }}
+            <span class="text-[10px] text-neutral-500 transition-transform group-open:rotate-180" aria-hidden="true">▼</span>
+          </summary>
+          <div class="px-3 pb-3">
+            <div class="md:flex grid grid-cols-2 items-stretch gap-4 md:flex-row">
+              <label class="w-full md:w-1/2" for="booking-birthday">
+                <span class="text-sm text-neutral-100">{{ t("bookingFlow.customer.birthday") }}</span>
+                <input
+                  id="booking-birthday"
+                  v-model.trim="form.birthday"
+                  type="date"
+                  class="mt-1 w-full  border border-neutral-800 bg-[#0A0A0A]/85 p-2 text-sm text-neutral-100"
+                />
+              </label>
+              <label class="w-full md:w-1/2" for="booking-instagram">
+                <span class="text-sm text-neutral-100">{{ t("bookingFlow.customer.instagram") }}</span>
+                <input
+                  id="booking-instagram"
+                  v-model.trim="form.instagram"
+                  type="text"
+                  class="mt-1 w-full  border border-neutral-800 bg-[#0A0A0A]/85 p-2 text-sm text-neutral-100"
+                />
+              </label>
+            </div>
+          </div>
+        </details>
 
         <label for="booking-notes">
           <span class="text-sm text-neutral-100">{{ t("bookingFlow.customer.notes") }}</span>
@@ -232,6 +266,16 @@
           <span class="text-xs text-neutral-400">{{ t("bookingFlow.customer.legalCheckbox") }}</span>
         </label>
 
+        <label class="flex items-start gap-2" for="booking-newsletter">
+          <input id="booking-newsletter" v-model="form.newsletterOptIn" type="checkbox" class="mt-1 border-neutral-800 accent-gold-600" />
+          <span class="text-xs text-neutral-400">{{ t("bookingFlow.customer.newsletterCheckbox") }}</span>
+        </label>
+
+        <label class="flex items-start gap-2" for="booking-remember">
+          <input id="booking-remember" v-model="form.remember" type="checkbox" class="mt-1 border-neutral-800 accent-gold-600" />
+          <span class="text-xs text-neutral-400">{{ t("bookingFlow.customer.rememberMe") }}</span>
+        </label>
+
         <p class="text-xs text-neutral-500">* {{ t("bookingFlow.customer.requiredFieldsNote") }}</p>
         <p class="text-sm text-neutral-400">{{ t("bookingFlow.customer.disclaimer") }}</p>
 
@@ -302,7 +346,62 @@ const form = reactive({
   instagram: "",
   notes: "",
   acceptedLegal: false,
+  /** Freiwillig, standardmässig aus (Einwilligung muss aktiv erfolgen). */
+  newsletterOptIn: false,
+  /** Kontaktangaben nur in diesem Browser speichern (nichts geht zusätzlich an den Server). */
+  remember: true,
 });
+
+// ---------------------------------------------------------------- Wiederkehrende Kund:innen
+
+const bookingProfile = useBookingProfile();
+/** Angaben vom letzten Mal auf diesem Gerät → kompakte Zusammenfassung statt Formular. */
+const returning = ref(false);
+const editingDetails = ref(false);
+
+const displayPhone = computed(() =>
+  form.phone.trim().startsWith("+") || form.phone.trim().startsWith("00") ? form.phone : `${form.countryCode} ${form.phone}`,
+);
+
+const applySavedProfile = () => {
+  bookingProfile.load();
+  const saved = bookingProfile.profile.value;
+  if (!saved) return false;
+  form.firstName = saved.firstName;
+  form.lastName = saved.lastName;
+  form.email = saved.email;
+  form.countryCode = saved.countryCode || "+41";
+  form.phone = saved.phone;
+  returning.value = !!(saved.firstName && saved.email && saved.phone);
+  return true;
+};
+
+const rememberBooking = (booking: { employee?: { staff_name?: string; display_name?: string; name?: string } | null } | null) => {
+  if (!form.remember) {
+    bookingProfile.forget();
+    return;
+  }
+  const serviceNames = checkoutItems.value
+    .filter((item) => (item.type ?? "service") === "service" && item.id != null && serviceIds.value.includes(Number(item.id)))
+    .map((item) => item.name);
+  const employee = booking?.employee;
+  bookingProfile.save(
+    {
+      firstName: form.firstName,
+      lastName: form.lastName,
+      email: form.email,
+      countryCode: form.countryCode,
+      phone: form.phone,
+    },
+    {
+      serviceIds: serviceIds.value,
+      serviceNames,
+      employeeId: employeeId.value,
+      employeeName: employee?.staff_name || employee?.display_name || employee?.name || null,
+      date: date.value,
+    },
+  );
+};
 
 /**
  * Gültige Mobilnummer im internationalen Format (E.164) oder null. Eingefügte Nummern mit
@@ -413,6 +512,8 @@ const goBackToDate = async () => {
 /** Fehlermeldung steht oben im Formular – nach oben scrollen, damit sie sichtbar ist. */
 const showError = (message: string) => {
   errorMessage.value = message;
+  // Fehler in den gespeicherten Angaben: Formular aufklappen, damit man sie korrigieren kann.
+  editingDetails.value = true;
   window.scrollTo({ top: 0, behavior: "smooth" });
 };
 
@@ -446,6 +547,7 @@ const submitBooking = async () => {
       instagram: form.instagram || undefined,
       birthday: form.birthday || undefined,
       notes: form.notes || undefined,
+      newsletter_opt_in: form.newsletterOptIn || undefined,
       voucher_code: appliedVoucherCode.value || undefined,
       locale: locale.value,
       employee_id: employeeId.value || undefined,
@@ -459,6 +561,7 @@ const submitBooking = async () => {
       employee_id: booking?.employee_id || employeeId.value || null,
     };
     localStorage.setItem("booking", JSON.stringify(bookingForSuccess));
+    rememberBooking(bookingForSuccess);
     await router.push(localePath("/online-booking/success"));
   } catch (error) {
     showError(isApiError(error) ? error.message : t("bookingFlow.customer.errorBooking"));
@@ -468,11 +571,13 @@ const submitBooking = async () => {
 };
 
 onMounted(() => {
-  const country = typeof localStorage !== "undefined" ? localStorage.getItem("country") : null;
-  if (country === "ch") form.countryCode = "+41";
-  else if (country === "de") form.countryCode = "+49";
-  else if (country === "fr") form.countryCode = "+33";
-  else if (country === "it") form.countryCode = "+39";
+  if (!applySavedProfile()) {
+    const country = typeof localStorage !== "undefined" ? localStorage.getItem("country") : null;
+    if (country === "ch") form.countryCode = "+41";
+    else if (country === "de") form.countryCode = "+49";
+    else if (country === "fr") form.countryCode = "+33";
+    else if (country === "it") form.countryCode = "+39";
+  }
   loadCheckout();
 });
 

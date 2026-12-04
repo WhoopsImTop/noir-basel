@@ -98,6 +98,8 @@
         />
       </AppSection>
 
+      <AdminActivityHistory v-if="isAdmin" kind="customer" :subject-id="route.params.id" />
+
       <AppButton variant="danger" block :loading="blocking" @click="handleBlockCustomer">
         {{ customerData.isBlocked ? "Blockierung aufheben" : "Kunde blockieren" }}
       </AppButton>

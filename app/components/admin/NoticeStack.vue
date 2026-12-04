@@ -38,10 +38,16 @@ const { showInstallHint, hasPrompt, install, dismiss: dismissInstall } = usePwaI
 const { needsUpdate, applying: applyingUpdate, applyUpdate } = usePwaUpdate();
 
 const pushDismissed = ref(true);
+const { conflicts: holidayConflicts, startPolling } = useHolidayConflicts();
+const route = useRoute();
+let stopPolling: (() => void) | null = null;
 
 onMounted(() => {
   pushDismissed.value = localStorage.getItem(PUSH_DISMISS_KEY) === "1";
+  stopPolling = startPolling();
 });
+
+onBeforeUnmount(() => stopPolling?.());
 
 const dismissPush = () => {
   pushDismissed.value = true;
@@ -75,6 +81,17 @@ const active = computed<Notice | null>(() => {
       icon: "download",
       text: "Neue Version verfügbar.",
       action: { label: applyingUpdate.value ? "Lädt…" : "Aktualisieren", run: applyUpdate },
+    };
+  }
+
+  // Erinnert so lange, bis die Termine storniert oder umgebucht sind.
+  if (holidayConflicts.value.length > 0 && route.path !== "/admin/holiday-conflicts") {
+    const count = holidayConflicts.value.length;
+    return {
+      tone: "warning",
+      icon: "sun",
+      text: count === 1 ? "1 Termin liegt im Urlaub und ist nicht storniert." : `${count} Termine liegen im Urlaub und sind nicht storniert.`,
+      action: { label: "Ansehen", run: () => navigateTo("/admin/holiday-conflicts") },
     };
   }
 

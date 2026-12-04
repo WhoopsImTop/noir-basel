@@ -43,11 +43,13 @@
 
 <script setup lang="ts">
 import type { Appointment, PauseTime } from "~/types/booking";
+import type { EmployeeLookup } from "~/utils/calendarEntries";
 import { isLoyalCustomer, isNewCustomer } from "~/utils/customer";
 
 const props = defineProps<{
   entry: Appointment | PauseTime;
   today: string;
+  employeeLookup?: EmployeeLookup;
 }>();
 
 const emit = defineEmits<{
@@ -82,11 +84,13 @@ const subtitle = computed(() => {
   return (services || "Keine Leistung hinterlegt") + entrySegmentSuffix(props.entry);
 });
 
+// Auch bei Pausen zeigen, wem sie gehören (in "Alle" sonst nicht erkennbar).
 const employeeBadge = computed(() => {
-  if (isPause.value) return null;
-  const employee = appointment.value.employee;
-  if (!employee) return null;
-  return employee.display_name || employee.name;
+  const employee = isPause.value ? null : appointment.value.employee;
+  if (employee) return employee.display_name || employee.name;
+  const employeeId = isPause.value ? (props.entry as PauseTime).user_id : appointment.value.employee_id;
+  const known = employeeId ? props.employeeLookup?.get(employeeId) : undefined;
+  return known ? known.display_name || known.name : null;
 });
 
 const comment = computed(() => (isPause.value ? "" : appointment.value.customer?.comment || ""));
