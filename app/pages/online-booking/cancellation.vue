@@ -36,6 +36,19 @@
         </div>
       </div>
 
+      <!-- Bezahlte Anzahlung: vor dem Stornieren sagen, ob sie zurückkommt. -->
+      <p
+        v-if="depositInfo"
+        class="mt-6 border px-4 py-3 text-sm"
+        :class="depositInfo.refundable ? 'border-green-500/30 bg-green-500/10 text-green-100' : 'border-gold-600/40 bg-gold-600/10 text-neutral-100'"
+      >
+        {{
+          depositInfo.refundable
+            ? t("bookingFlow.deposit.cancelRefundable", { amount: formatChf(depositInfo.amount), deadline: formatDeadline(depositInfo.refund_deadline) })
+            : t("bookingFlow.deposit.cancelKept", { amount: formatChf(depositInfo.amount) })
+        }}
+      </p>
+
       <div class="mt-6 border border-neutral-800 bg-[#0A0A0A]/85 p-4">
         <h2 class="text-base font-semibold text-neutral-200">
           {{ t("bookingFlow.cancellation.confirmSectionTitle") }}
@@ -73,6 +86,7 @@
 </template>
 
 <script setup lang="ts">
+import type { DepositCancellationInfo } from "~/types/booking";
 import { ApiError, isApiError } from "~/utils/api";
 import { formatBookingDate, formatBookingTime } from "~/utils/booking-datetime";
 
@@ -97,6 +111,21 @@ const serviceList = computed(() =>
     .map((service) => service.trim())
     .filter(Boolean),
 );
+
+// Anzahlung: Betrag und ob sie bei einer Stornierung jetzt erstattet wird.
+const depositInfo = ref<DepositCancellationInfo | null>(null);
+const formatChf = (amount: number) =>
+  new Intl.NumberFormat(numberLocale.value, { style: "currency", currency: "CHF", minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(amount);
+const formatDeadline = (iso: string) =>
+  new Intl.DateTimeFormat(numberLocale.value, { weekday: "short", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
+onMounted(async () => {
+  if (!keyValue.value) return;
+  try {
+    depositInfo.value = (await api.getCancellationInfo(keyValue.value)).deposit;
+  } catch {
+    // Ohne Info trotzdem stornierbar.
+  }
+});
 
 const confirmed = ref(false);
 const isSubmitting = ref(false);

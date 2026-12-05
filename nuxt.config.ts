@@ -15,9 +15,13 @@ export default defineNuxtConfig({
   // hängen vom Login und von lokal gespeicherten Daten ab. Vorgerendertes HTML wäre dort
   // immer "leer" und würde beim Start im Browser nicht passen (Hydration-Mismatch).
   // Die öffentlichen Seiten bleiben statisch vorgerendert (schnell, gut für Google).
+  // `prerender: false`: Sonst erzeugt der Crawler für jede Admin-Seite eine eigene HTML-Datei
+  // samt `_payload.json` mit `data: undefined`. Beim direkten Aufruf (oder Neuladen) übernimmt
+  // Nuxt das, und jedes `useAsyncData` scheitert mit "Cannot set properties of undefined".
+  // Ohne eigene Dateien liefert `.htaccess` die Admin-URLs über die SPA-Hülle `200.html` aus.
   routeRules: {
-    "/admin": { ssr: false },
-    "/admin/**": { ssr: false },
+    "/admin": { ssr: false, prerender: false },
+    "/admin/**": { ssr: false, prerender: false },
   },
 
   nitro: {

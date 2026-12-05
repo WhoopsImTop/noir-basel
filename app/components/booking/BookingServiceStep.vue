@@ -1,147 +1,140 @@
 <template>
-  <div class="border border-neutral-800 bg-[#0A0A0A]/85 p-4">
-    <!-- Schritt 1a: Leistungen wählen -->
-    <template v-if="phase === 'select'">
-      <h2 class="text-lg font-semibold text-neutral-200">{{ t("bookingFlow.selectService.heading") }}</h2>
-      <p class="mt-2 text-sm text-neutral-400">{{ t("bookingFlow.selectService.intro") }}</p>
-      <slot name="employee" />
-      <hr class="mt-3 mb-4 border-neutral-800" />
-
-      <div v-if="services.length > 0" class="mt-2 flex flex-col gap-2">
-        <details
-          v-for="group in serviceGroups"
-          :key="group.key"
-          class="border border-neutral-800 bg-[#0A0A0A]/35"
-          :open="initiallyOpen.has(group.key)"
-        >
-          <summary class="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3.5 text-xs font-medium uppercase tracking-[0.16em] text-neutral-200 marker:content-none">
-            <span>{{ group.label }}</span>
-            <span class="tabular-nums text-[11px]" :class="group.selectedCount ? 'text-gold-500' : 'text-neutral-500'">
-              {{ group.selectedCount ? `${group.selectedCount} / ${group.services.length}` : group.services.length }}
-            </span>
-          </summary>
-          <div class="border-t border-neutral-800 px-2 pb-2">
-            <div
-              v-for="(service, index) in group.services"
-              :key="service.id"
-              class="flex flex-col"
-              :class="index !== 0 ? 'border-t border-neutral-800/80' : ''"
-            >
-              <label
-                class="flex cursor-pointer items-center justify-between gap-3 px-2 py-4 transition-colors"
-                :class="isSelected(service.id) ? 'bg-neutral-900/70' : 'hover:bg-neutral-900/40'"
-              >
-                <div class="flex min-w-0 flex-1 items-start gap-4">
-                  <input v-model="selectedIds" type="checkbox" class="mt-1 h-4 w-4 shrink-0 accent-gold-600" :value="service.id" />
-                  <div class="min-w-0">
-                    <h3 class="text-base font-semibold text-neutral-100">{{ service.name }}</h3>
-                    <p v-if="service.description" class="text-sm text-neutral-400">{{ service.description }}</p>
-                    <span class="mt-1 block text-xs text-neutral-500">
-                      {{ service.step || "?" }} {{ t("bookingFlow.common.minutes") }}
-                    </span>
-                  </div>
-                </div>
-                <div class="flex shrink-0 flex-col items-end gap-1">
-                  <span v-if="showFromPrice(service)" class="flex items-baseline gap-1 text-sm text-neutral-200">
-                    <span class="text-xs text-neutral-400">{{ t("bookingFlow.selectService.priceFrom") }}</span>
-                    <PriceDisplay :price="service.min_price!" :locale="locale" price-class="text-sm text-neutral-200" />
-                  </span>
-                  <PriceDisplay
-                    v-else
-                    :price="service.price"
-                    :old-price="service.old_price ?? undefined"
-                    :locale="locale"
-                    price-class="text-sm text-neutral-200"
-                    compare-class="text-xs text-neutral-400"
-                  />
-                </div>
-              </label>
-            </div>
-          </div>
-        </details>
-      </div>
-      <div v-else-if="loading" class="mt-4 flex flex-col items-center justify-center py-8 text-center">
-        <img src="/loading.svg" alt="" class="h-8 w-8 animate-spin" width="32" height="32" />
-        <p class="mt-4 text-sm text-neutral-400">{{ t("bookingFlow.selectService.loadingData") }}</p>
-      </div>
-      <p v-else class="py-8 text-center text-sm text-neutral-400">
-        {{ t("bookingFlow.selectService.noServicesForEmployee") }}
+  <div>
+    <header class="pt-8 lg:pt-12">
+      <h1 class="text-[22px] font-semibold tracking-tight text-white">{{ t("bookingFlow.selectService.heading") }}</h1>
+      <p class="mt-1 text-sm text-neutral-400">
+        <template v-if="greeting">{{ greeting }}. </template>{{ t("bookingFlow.selectService.intro") }}
       </p>
+    </header>
 
-      <hr class="my-4 border-neutral-800" />
-      <p v-if="priceHint" class="text-sm text-neutral-400">{{ priceHint }}</p>
-      <p class="text-sm text-neutral-400" :class="priceHint ? 'mt-3' : ''">{{ t("bookingFlow.selectService.disclaimer") }}</p>
-    </template>
+    <slot name="intro" />
+    <slot name="employee" />
 
-    <!-- Schritt 1b: Zusatzleistungen (Upselling) -->
-    <template v-else>
-      <button
-        type="button"
-        class="mb-3 inline-flex items-center gap-2 text-xs uppercase tracking-[0.14em] text-neutral-400 hover:text-neutral-200"
-        @click="phase = 'select'"
-      >
-        <img src="/arrow-left.svg" alt="" class="h-3.5 w-3.5" width="14" height="14" />
-        {{ t("bookingFlow.upsell.back") }}
-      </button>
-      <h2 class="text-lg font-semibold text-neutral-200">{{ t("bookingFlow.upsell.heading") }}</h2>
-      <p class="mt-2 text-sm text-neutral-400">{{ t("bookingFlow.upsell.intro") }}</p>
+    <div v-if="services.length > 0">
+      <section v-for="group in serviceGroups" :key="group.key" class="mt-8">
+        <h2 class="mb-2 text-[13px] font-medium text-neutral-400">{{ group.label }}</h2>
+        <ul class="divide-y divide-white/[0.08] border border-white/[0.1] bg-white/[0.015]">
+          <li v-for="service in group.services" :key="service.id">
+            <button
+              type="button"
+              class="booking-row flex w-full items-start gap-3.5 px-4 py-3.5 text-left"
+              :class="isSelected(service.id) ? 'is-selected bg-gold-600/[0.07]' : 'hover:bg-white/[0.03]'"
+              :aria-pressed="isSelected(service.id)"
+              @click="toggle(service.id)"
+            >
+              <span
+                class="mt-0.5 flex h-[18px] w-[18px] shrink-0 items-center justify-center border transition-colors duration-150"
+                :class="isSelected(service.id) ? 'border-gold-500 bg-gold-500' : 'border-neutral-600'"
+                aria-hidden="true"
+              >
+                <svg viewBox="0 0 12 12" class="h-3 w-3"><path class="booking-check" :class="{ on: isSelected(service.id) }" d="M2.5 6.2l2.4 2.3L9.5 3.8" /></svg>
+              </span>
+              <span class="min-w-0 flex-1">
+                <span class="block text-[15px] font-medium leading-snug text-neutral-100">{{ service.name }}</span>
+                <span class="mt-0.5 block text-[13px] leading-snug text-neutral-500">
+                  {{ service.step || "?" }} {{ t("bookingFlow.common.minutes") }}<template v-if="service.description"> · {{ service.description }}</template>
+                </span>
+              </span>
+              <span class="shrink-0 text-[15px] tabular-nums text-neutral-100">
+                <template v-if="showFromPrice(service)">
+                  <span class="text-xs text-neutral-500">{{ t("bookingFlow.selectService.priceFrom") }}</span>
+                  {{ formatPrice(service.min_price!) }}
+                </template>
+                <PriceDisplay
+                  v-else
+                  :price="service.price"
+                  :old-price="service.old_price ?? undefined"
+                  :locale="locale"
+                  price-class="text-[15px] text-neutral-100"
+                  compare-class="text-xs text-neutral-500"
+                />
+              </span>
+            </button>
+          </li>
+        </ul>
+      </section>
+    </div>
+    <div v-else-if="loading" class="mt-8 divide-y divide-white/[0.06] border border-white/[0.08]" aria-busy="true">
+      <span class="sr-only">{{ t("bookingFlow.selectService.loadingData") }}</span>
+      <div v-for="n in 5" :key="n" class="flex items-center gap-3.5 px-4 py-4">
+        <div class="h-[18px] w-[18px] animate-pulse bg-white/[0.06]" />
+        <div class="h-3.5 flex-1 animate-pulse bg-white/[0.06]" />
+        <div class="h-3.5 w-14 animate-pulse bg-white/[0.06]" />
+      </div>
+    </div>
+    <p v-else class="py-10 text-center text-sm text-neutral-400">
+      {{ t("bookingFlow.selectService.noServicesForEmployee") }}
+    </p>
 
-      <p class="mt-4 text-[11px] uppercase tracking-[0.14em] text-neutral-500">{{ t("bookingFlow.upsell.selection") }}</p>
-      <p class="mt-1 text-sm text-neutral-200">{{ baseSelectionNames }}</p>
+    <p class="mt-6 text-xs leading-relaxed text-neutral-500">{{ t("bookingFlow.selectService.disclaimer") }}</p>
 
-      <ul class="mt-4 flex flex-col gap-2">
-        <li v-for="offer in upsellOffers" :key="offer.id">
+    <BookingBar
+      :summary="summary"
+      :total="chosen.length ? total : null"
+      :from-price="hasFromPrice"
+      :cta="t('bookingFlow.selectService.nextCta')"
+      :disabled="selectedIds.length === 0"
+      @next="next"
+    />
+
+    <!-- Ergänzungen: Sheet von unten, nichts ist vorausgewählt -->
+    <Teleport to="body">
+      <Transition name="booking-fade">
+        <div v-if="sheetOpen" class="fixed inset-0 z-[10001] bg-black/60" aria-hidden="true" @click="closeSheet" />
+      </Transition>
+      <Transition name="booking-sheet" @after-enter="trap.activate()">
+        <div
+          v-if="sheetOpen"
+          ref="sheetEl"
+          class="fixed inset-x-0 bottom-0 z-[10002] mx-auto max-h-[88vh] max-w-[700px] overflow-y-auto border-t border-white/10 bg-[#111] px-5 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-[0_-12px_40px_rgba(0,0,0,0.6)] outline-none"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="booking-upsell-title"
+          tabindex="-1"
+          @keydown.esc="closeSheet"
+        >
+          <div class="mx-auto mb-5 h-1 w-9 bg-neutral-700" aria-hidden="true" />
+          <h2 id="booking-upsell-title" class="text-xl font-medium tracking-tight text-neutral-100">{{ t("bookingFlow.upsell.heading") }}</h2>
+          <p class="mt-1 text-sm text-neutral-400">{{ t("bookingFlow.upsell.oftenWith", { name: baseSelectionNames }) }}</p>
+
+          <ul class="mt-5 flex flex-col gap-2">
+            <li v-for="(offer, index) in upsellOffers" :key="offer.id" class="booking-rise" :style="{ '--i': index }">
+              <button
+                type="button"
+                class="booking-option grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border px-4 py-3.5 text-left"
+                :class="isSelected(offer.id) ? 'border-gold-500 bg-gold-600/10' : 'border-white/10 bg-white/[0.02] hover:border-white/25'"
+                :aria-pressed="isSelected(offer.id)"
+                @click="toggle(offer.id)"
+              >
+                <span class="min-w-0">
+                  <span class="block text-[15px] font-medium text-neutral-100">{{ offer.name }}</span>
+                  <span class="mt-0.5 block text-[13px] leading-snug text-neutral-400">
+                    {{ t("bookingFlow.upsell.extraMinutes", { n: offer.step || "?" }) }}<template v-if="offer.description"> · {{ offer.description }}</template>
+                  </span>
+                </span>
+                <span
+                  class="inline-flex h-9 items-center gap-1.5 border px-3 text-sm tabular-nums whitespace-nowrap transition-colors"
+                  :class="isSelected(offer.id) ? 'border-gold-500 bg-gold-500 text-white' : 'border-white/15 text-neutral-200'"
+                >
+                  <svg viewBox="0 0 12 12" class="h-3 w-3 transition-transform duration-300" :class="isSelected(offer.id) ? 'rotate-45' : ''" aria-hidden="true">
+                    <path d="M6 1.5v9M1.5 6h9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+                  </svg>
+                  <template v-if="showFromPrice(offer)">{{ t("bookingFlow.selectService.priceFrom") }} </template>{{ formatPrice(priceOf(offer)) }}
+                </span>
+              </button>
+            </li>
+          </ul>
+
           <button
             type="button"
-            class="flex w-full items-center gap-4 border px-3 py-3.5 text-left transition-colors"
-            :class="isSelected(offer.id) ? 'border-gold-600 bg-gold-600/10' : 'border-neutral-800 bg-[#0A0A0A]/60 hover:border-neutral-600'"
-            :aria-pressed="isSelected(offer.id)"
-            @click="toggle(offer.id)"
+            class="mt-6 inline-flex h-12 w-full items-center justify-center bg-gold-600 px-6 text-sm font-medium text-white hover:bg-gold-500 active:scale-[0.99]"
+            @click="continueFromSheet"
           >
-            <div class="min-w-0 flex-1">
-              <p class="text-base font-semibold text-neutral-100">{{ offer.name }}</p>
-              <p v-if="offer.description" class="mt-0.5 text-sm text-neutral-400">{{ offer.description }}</p>
-              <p class="mt-1 text-xs text-neutral-500">
-                {{ t("bookingFlow.upsell.extraMinutes", { n: offer.step || "?" }) }} ·
-                <template v-if="showFromPrice(offer)">{{ t("bookingFlow.selectService.priceFrom") }} </template>+{{
-                  formatPrice(priceOf(offer))
-                }}
-              </p>
-            </div>
-            <span
-              class="shrink-0 border px-3 py-1.5 text-[11px] uppercase tracking-[0.14em]"
-              :class="isSelected(offer.id) ? 'border-gold-600 bg-gold-600 text-white' : 'border-neutral-500 text-neutral-200'"
-            >
-              {{ isSelected(offer.id) ? `✓ ${t("bookingFlow.upsell.added")}` : `+ ${t("bookingFlow.upsell.add")}` }}
-            </span>
+            {{ addedExtras ? t("bookingFlow.upsell.continueWith", { price: formatTotal }) : t("bookingFlow.upsell.skip") }}
           </button>
-        </li>
-      </ul>
-      <hr class="my-4 border-neutral-800" />
-    </template>
-
-    <button
-      type="button"
-      id="booking-step1-next"
-      :disabled="selectedIds.length === 0"
-      :class="
-        selectedIds.length === 0
-          ? 'mt-4 block w-full cursor-not-allowed bg-neutral-600 px-4 py-3 text-sm font-medium text-neutral-200'
-          : 'mt-4 block w-full bg-gold-600 px-4 py-3 text-sm font-medium text-white hover:bg-gold-500'
-      "
-      @click="next"
-    >
-      {{ phase === "upsell" ? t("bookingFlow.upsell.continue") : t("bookingFlow.selectService.nextCta") }}
-      <span v-if="selectedIds.length" class="ml-1 font-normal text-white/80">· {{ summary }}</span>
-    </button>
-    <button
-      v-if="phase === 'upsell' && !addedExtras"
-      type="button"
-      class="mt-2 block w-full px-4 py-2.5 text-sm text-neutral-400 hover:text-neutral-200"
-      @click="emit('continue', selectedIds)"
-    >
-      {{ t("bookingFlow.upsell.skip") }}
-    </button>
+        </div>
+      </Transition>
+    </Teleport>
   </div>
 </template>
 
@@ -152,34 +145,51 @@ const props = withDefaults(
   defineProps<{
     services: Service[];
     loading?: boolean;
-    priceHint?: string;
     /** Barber steht fest (Team-Link): Liste ist schon auf seine Leistungen und Preise gefiltert. */
     lockedEmployee?: StaffEmployee | null;
     initialSelection?: number[];
+    /** Vorname wiederkehrender Kund:innen (für die Begrüssung). */
+    name?: string | null;
   }>(),
-  { loading: false, priceHint: "", lockedEmployee: null, initialSelection: () => [] },
+  { loading: false, lockedEmployee: null, initialSelection: () => [], name: null },
 );
 
 const emit = defineEmits<{ continue: [serviceIds: number[]] }>();
 
 const { t, locale } = useI18n();
 
-const phase = ref<"select" | "upsell">("select");
-const selectedIds = ref<number[]>([...props.initialSelection]);
+const selectedIds = ref<number[]>([]);
 const baseSelection = ref<number[]>([]);
 const upsellOffers = ref<Service[]>([]);
-
-watch(
-  () => props.initialSelection,
-  (ids) => {
-    if (ids.length && !selectedIds.value.length) selectedIds.value = [...ids];
-  },
-);
+const sheetOpen = ref(false);
+const sheetEl = ref<HTMLElement | null>(null);
+const trap = useFocusTrap(sheetEl);
+const scrollLock = useBodyScrollLock();
 
 const byId = computed(() => new Map(props.services.map((service) => [service.id, service])));
+
+/** Vorauswahl (z. B. nach "Zurück") erst übernehmen, wenn die Leistungen geladen sind. */
+watch(
+  [() => props.initialSelection, byId],
+  ([ids, map]) => {
+    if (selectedIds.value.length || !ids.length || !map.size) return;
+    selectedIds.value = ids.filter((id) => map.has(id));
+  },
+  { immediate: true },
+);
+
+const { vibrate } = useHaptics();
+
+/** Erst im Browser setzen: Beim Vorrendern wäre die Tageszeit die des Builds. */
+const greetingBase = ref("");
+const greeting = computed(() =>
+  greetingBase.value ? (props.name ? `${greetingBase.value}, ${props.name}` : greetingBase.value) : "",
+);
+
 const isSelected = (id: number) => selectedIds.value.includes(id);
 const toggle = (id: number) => {
   selectedIds.value = isSelected(id) ? selectedIds.value.filter((entry) => entry !== id) : [...selectedIds.value, id];
+  vibrate("tap");
 };
 
 const showFromPrice = (service: Service) =>
@@ -208,27 +218,47 @@ const serviceGroups = computed(() => {
     .sort((a, b) => a.sortOrder - b.sortOrder)
     .map((group) => {
       const services = [...group.services].sort((a, b) => a.price - b.price);
-      const selectedCount = services.filter((service) => isSelected(service.id)).length;
-      return { ...group, services, selectedCount, hasSelection: selectedCount > 0 };
+      return { ...group, services };
     });
 });
 
-/**
- * Kategorien mit Vorauswahl (oder die einzige) beim Laden aufklappen – nur einmal, sonst klappt
- * eine Kategorie zu, sobald man darin das letzte Häkchen entfernt.
- */
-const initiallyOpen = ref(new Set<string>());
-let groupsInitialized = false;
+onMounted(() => {
+  greetingBase.value = t(greetingKey());
+});
+
+const chosen = computed(() =>
+  selectedIds.value.map((id) => byId.value.get(id)).filter((service): service is Service => !!service),
+);
+const minutes = computed(() => chosen.value.reduce((sum, service) => sum + (Number(service.step) || 0), 0));
+const total = computed(() => chosen.value.reduce((sum, service) => sum + priceOf(service), 0));
+const hasFromPrice = computed(() => chosen.value.some(showFromPrice));
+const formatTotal = computed(() =>
+  hasFromPrice.value ? `${t("bookingFlow.selectService.priceFrom")} ${formatPrice(total.value)}` : formatPrice(total.value),
+);
+
+/** Auswahl in die Bestellübersicht übernehmen. */
+const bookingSummary = useBookingSummary();
 watch(
-  serviceGroups,
-  (groups) => {
-    if (!groups.length || groupsInitialized) return;
-    groupsInitialized = true;
-    initiallyOpen.value = new Set(
-      groups.filter((group) => group.hasSelection || groups.length === 1).map((group) => group.key),
+  [chosen, () => props.loading],
+  ([list, loading]) => {
+    if (loading && !list.length) return;
+    bookingSummary.setServices(
+      list.map((service) => ({
+        key: String(service.id),
+        name: service.name,
+        price: priceOf(service),
+        minutes: Number(service.step) || 0,
+        fromPrice: showFromPrice(service),
+      })),
     );
   },
   { immediate: true },
+);
+
+const summary = computed(() =>
+  selectedIds.value.length
+    ? t("bookingFlow.selectService.selectedSummary", { n: selectedIds.value.length, minutes: minutes.value }, selectedIds.value.length)
+    : t("bookingFlow.selectService.noneSelected"),
 );
 
 /** Gibt es jemanden, der alle diese Leistungen anbietet? Ohne Angaben im Zweifel ja. */
@@ -241,16 +271,16 @@ const someoneOffersAll = (ids: number[]) => {
 
 /** Vorschläge aus den Zusatzleistungen der gewählten Leistungen (Reihenfolge wie im Admin). */
 const suggestions = computed(() => {
-  const chosen = new Set(selectedIds.value);
+  const picked = new Set(selectedIds.value);
   const ids: number[] = [];
   for (const id of selectedIds.value) {
     for (const addonId of byId.value.get(id)?.addon_ids ?? []) {
-      if (!chosen.has(addonId) && !ids.includes(addonId) && byId.value.has(addonId)) ids.push(addonId);
+      if (!picked.has(addonId) && !ids.includes(addonId) && byId.value.has(addonId)) ids.push(addonId);
     }
   }
   return ids
     .filter((addonId) => someoneOffersAll([...selectedIds.value, addonId]))
-    .slice(0, 4)
+    .slice(0, 3)
     .map((addonId) => byId.value.get(addonId)!);
 });
 
@@ -260,38 +290,119 @@ const baseSelectionNames = computed(() =>
   baseSelection.value
     .map((id) => byId.value.get(id)?.name)
     .filter(Boolean)
-    .join(" · "),
+    .join(", "),
 );
 
-const summary = computed(() => {
-  const chosen = selectedIds.value.map((id) => byId.value.get(id)).filter((service): service is Service => !!service);
-  const minutes = chosen.reduce((sum, service) => sum + (Number(service.step) || 0), 0);
-  const total = chosen.reduce((sum, service) => sum + priceOf(service), 0);
-  const price = chosen.some(showFromPrice) ? `${t("bookingFlow.selectService.priceFrom")} ${formatPrice(total)}` : formatPrice(total);
-  return t("bookingFlow.selectService.summary", { minutes, price });
-});
+const openSheet = () => {
+  baseSelection.value = [...selectedIds.value];
+  upsellOffers.value = suggestions.value;
+  sheetOpen.value = true;
+  scrollLock.lock();
+};
 
-const scrollTop = () => window.scrollTo({ top: 0, behavior: "smooth" });
+const closeSheet = () => {
+  if (!sheetOpen.value) return;
+  sheetOpen.value = false;
+  scrollLock.unlock();
+  trap.deactivate();
+};
 
 const next = () => {
   if (!selectedIds.value.length) return;
-  if (phase.value === "select" && suggestions.value.length) {
-    baseSelection.value = [...selectedIds.value];
-    upsellOffers.value = suggestions.value;
-    phase.value = "upsell";
-    scrollTop();
+  if (suggestions.value.length) {
+    openSheet();
     return;
   }
   emit("continue", selectedIds.value);
 };
+
+const continueFromSheet = () => {
+  const ids = [...selectedIds.value];
+  vibrate("tap");
+  closeSheet();
+  emit("continue", ids);
+};
 </script>
 
 <style scoped>
-details > summary {
-  list-style: none;
+.booking-row.is-selected {
+  box-shadow: inset 2px 0 0 var(--color-gold-500);
 }
 
-details summary::-webkit-details-marker {
-  display: none;
+.booking-option {
+  transition:
+    border-color 200ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    background-color 200ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    transform 150ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.booking-option:active,
+.booking-row:active {
+  transform: scale(0.995);
+}
+.booking-row {
+  transition:
+    background-color 150ms ease,
+    transform 150ms ease;
+}
+
+.booking-check {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 16;
+  stroke-dashoffset: 16;
+  transition: stroke-dashoffset 260ms cubic-bezier(0.2, 0.8, 0.2, 1) 60ms;
+}
+.booking-check.on {
+  stroke-dashoffset: 0;
+}
+
+.booking-fade-enter-active,
+.booking-fade-leave-active {
+  transition: opacity 300ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.booking-fade-enter-from,
+.booking-fade-leave-to {
+  opacity: 0;
+}
+
+.booking-sheet-enter-active,
+.booking-sheet-leave-active {
+  transition: transform 380ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.booking-sheet-enter-from,
+.booking-sheet-leave-to {
+  transform: translateY(102%);
+}
+
+.booking-sheet-enter-active .booking-rise {
+  animation: booking-rise 340ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation-delay: calc(120ms + var(--i, 0) * 50ms);
+}
+@keyframes booking-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .booking-option,
+  .booking-check,
+  .booking-fade-enter-active,
+  .booking-fade-leave-active,
+  .booking-sheet-enter-active,
+  .booking-sheet-leave-active {
+    transition-duration: 1ms;
+  }
+  .booking-sheet-enter-active .booking-rise {
+    animation: none;
+  }
 }
 </style>

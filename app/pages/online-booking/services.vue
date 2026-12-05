@@ -1,22 +1,21 @@
 <template>
-  <section class="booking-shell mx-auto max-w-[700px] px-4 pb-16 pt-32 sm:pt-36 md:pb-20 md:pt-40">
-    <BookingSteps :current="1" />
-
-    <p v-if="errorMessage" class="mb-4 border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-100">
+  <section class="booking-shell pb-4">
+    <p v-if="errorMessage" class="mt-6 border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-100" role="alert">
       {{ errorMessage }}
     </p>
 
     <BookingServiceStep
       :services="services"
       :loading="loading"
-      :price-hint="priceHint"
       :locked-employee="lockedEmployee"
+      :initial-selection="initialSelection"
+      :name="greetingName"
       @continue="goToDateSelection"
     >
       <template #employee>
         <p
           v-if="lockedEmployee"
-          class="mt-3 flex flex-wrap items-center justify-between gap-2 border border-neutral-700 bg-neutral-900/60 px-3 py-2 text-sm text-neutral-200"
+          class="mt-4 flex flex-wrap items-center justify-between gap-2 border-l-2 border-gold-500 pl-3 text-sm text-neutral-300"
         >
           <span>
             {{
@@ -25,29 +24,23 @@
               })
             }}
           </span>
-          <NuxtLink
-            :to="localePath('/online-booking')"
-            class="text-xs uppercase tracking-[0.14em] text-gold-500 hover:text-gold-400"
-          >
+          <NuxtLink :to="localePath('/online-booking')" class="text-xs text-gold-500 underline underline-offset-4 hover:text-gold-400">
             {{ t("bookingFlow.selectDate.changeEmployee") }}
           </NuxtLink>
         </p>
       </template>
     </BookingServiceStep>
-
-    <div class="mt-4 border border-neutral-800 bg-[#0A0A0A]/85 p-4">
-      <h2 class="text-lg font-semibold text-neutral-200">{{ t("bookingFlow.selectService.infoTitle") }}</h2>
-      <hr class="mt-2 mb-4 border-neutral-800" />
-      <p class="text-sm text-neutral-400">{{ t("bookingFlow.selectService.infoText") }}</p>
-    </div>
   </section>
 </template>
 
 <script setup lang="ts">
 import type { Service, StaffEmployee } from "~/types/booking";
-import { isApiError, toCsv } from "~/utils/api";
+import { isApiError, parseCsvNumbers, toCsv } from "~/utils/api";
+
+definePageMeta({ layout: "booking", bookingStep: 1, pageTransition: { name: "booking-step", mode: "out-in" } });
 
 const { t, locale } = useI18n();
+useBookingShell().setBack(null);
 const localePath = useLocalePath();
 const api = useBookingApi();
 const router = useRouter();
@@ -55,13 +48,22 @@ const route = useRoute();
 
 const services = ref<Service[]>([]);
 const errorMessage = ref("");
-const priceHint = ref("");
 const lockedEmployee = ref<StaffEmployee | null>(null);
 const loading = ref(true);
+const bookingProfile = useBookingProfile();
+const greetingName = computed(() => bookingProfile.profile.value?.firstName || null);
+
+/** Vorauswahl nach "Zurück" aus späteren Schritten (?services=1,2). */
+const initialSelection = computed(() => parseCsvNumbers(String(route.query.services || "")));
 
 const employeeIdFromQuery = computed(() => {
   const raw = Number(route.query.employee);
   return Number.isFinite(raw) && raw > 0 ? raw : null;
+});
+/** Merken, dass die Buchung über den Link dieses Stylisten läuft (Zurück führt hierher). */
+const { teamEmployee } = useBookingShell();
+watchEffect(() => {
+  teamEmployee.value = employeeIdFromQuery.value;
 });
 
 const loadData = async () => {
@@ -74,9 +76,8 @@ const loadData = async () => {
   errorMessage.value = "";
 
   try {
-    const [serviceRows, settings, team] = await Promise.all([
+    const [serviceRows, team] = await Promise.all([
       api.getServices(),
-      api.getSettings(["early_bird_time", "late_booker_time"]),
       api.getTeamEmployees(),
     ]);
 
@@ -101,16 +102,6 @@ const loadData = async () => {
       price: employeePriceById.get(service.id) ?? service.price,
     }));
 
-    const early = settings.early_bird_time;
-    const late = settings.late_booker_time;
-    if (early || late) {
-      priceHint.value = t("bookingFlow.selectService.priceHint", {
-        early: early || "—",
-        late: late || "—",
-      });
-    } else {
-      priceHint.value = "";
-    }
   } catch (error) {
     errorMessage.value = isApiError(error) ? error.message : t("bookingFlow.selectService.errorLoad");
   } finally {
@@ -127,7 +118,10 @@ const goToDateSelection = async (serviceIds: number[]) => {
   });
 };
 
-onMounted(loadData);
+onMounted(() => {
+  bookingProfile.load();
+  loadData();
+});
 
 useHead(() => ({
   title: t("bookingFlow.selectService.seoTitle"),

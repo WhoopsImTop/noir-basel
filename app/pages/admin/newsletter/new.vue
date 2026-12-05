@@ -20,8 +20,30 @@
 
       <div class="nl-form__send">
         <AppSection title="Versand">
+          <SegmentedControl v-model="audienceMode" :options="audienceOptions" aria-label="Empfänger" />
+
+          <MultiSelectSheet
+            v-if="audienceMode === 'selected'"
+            v-model="selectedIds"
+            label="Empfänger:innen"
+            :options="customerOptions"
+            :max-visible="150"
+            :disabled="customersPending"
+            :placeholder="customersPending ? 'Kund:innen werden geladen …' : 'Kund:innen auswählen'"
+            search-placeholder="Name oder E-Mail suchen …"
+            :error="errors.user_ids"
+            hint="Zur Wahl stehen nur Kund:innen, die dem Newsletter zugestimmt haben."
+          />
+
           <p class="nl-form__audience">
-            <template v-if="audiencePending">Empfänger werden gezählt …</template>
+            <template v-if="audienceMode === 'selected'">
+              <template v-if="selectedIds.length">
+                Geht an <strong>{{ selectedIds.length }}</strong> ausgewählte Kund:innen. Wer sich bis zum Versand abmeldet,
+                bekommt nichts. Jede Mail enthält einen Abmeldelink.
+              </template>
+              <template v-else>Noch niemand ausgewählt.</template>
+            </template>
+            <template v-else-if="audiencePending">Empfänger werden gezählt …</template>
             <template v-else-if="audienceCount !== null">
               Geht an <strong>{{ audienceCount }}</strong> Kund:innen mit gültiger E-Mail-Adresse. Gesperrte und abgemeldete
               Kund:innen sind ausgeschlossen. Jede Mail enthält einen Abmeldelink.
@@ -44,7 +66,7 @@
 
           <div class="nl-form__actions">
             <AppButton :loading="testing" :disabled="sending" @click="sendTest">Test an mich senden</AppButton>
-            <AppButton type="submit" variant="primary" :loading="sending" :disabled="testing || (!scheduleLater && !audienceCount)">
+            <AppButton type="submit" variant="primary" :loading="sending" :disabled="testing || !canSend">
               {{ submitLabel }}
             </AppButton>
           </div>
@@ -56,7 +78,7 @@
 
 <script setup lang="ts">
 import { isApiError } from "~/utils/api";
-import type { MailBlock, NewsletterPayload } from "~/types/booking";
+import type { MailBlock, NewsletterAudience, NewsletterAudienceCustomer, NewsletterPayload } from "~/types/booking";
 import { cleanMailBlocks, createMailBlock, fieldErrorsFrom, validateMailBlocks, withBlockIds } from "~/utils/mailBlocks";
 
 const api = useBookingApi();
@@ -78,6 +100,11 @@ onMounted(async () => {
     const source = await api.getNewsletter(from);
     form.subject = source.subject;
     blocks.value = withBlockIds(source.blocks);
+    // Vorlage übernimmt auch die Auswahl (z. B. dieselbe Gruppe erneut anschreiben).
+    if (source.audience === "selected" && source.audience_user_ids?.length) {
+      audienceMode.value = "selected";
+      selectedIds.value = [...source.audience_user_ids];
+    }
   } catch (error) {
     toast.fromError(error, "Vorlage konnte nicht geladen werden.");
   }
@@ -109,10 +136,54 @@ const { data: audience, status: audienceStatus } = await useAsyncData(
 const audienceCount = computed(() => audience.value?.count ?? null);
 const audiencePending = computed(() => audienceStatus.value === "idle" || audienceStatus.value === "pending");
 
+// Empfängerkreis: alle Kund:innen oder nur ausgewählte.
+const audienceMode = ref<NewsletterAudience>("all");
+const audienceOptions = [
+  { value: "all", label: "Alle Kund:innen" },
+  { value: "selected", label: "Ausgewählte" },
+];
+const selectedIds = ref<number[]>([]);
+const customers = ref<NewsletterAudienceCustomer[]>([]);
+const customersPending = ref(false);
+const customersLoaded = ref(false);
+const loadCustomers = async () => {
+  if (customersLoaded.value || customersPending.value) return;
+  customersPending.value = true;
+  try {
+    customers.value = await api.getNewsletterAudienceCustomers();
+    customersLoaded.value = true;
+    // Aus einer Vorlage übernommene Kund:innen, die sich inzwischen abgemeldet haben, fallen raus.
+    const available = new Set(customers.value.map((customer) => customer.id));
+    selectedIds.value = selectedIds.value.filter((id) => available.has(id));
+  } catch (error) {
+    toast.fromError(error, "Kund:innen konnten nicht geladen werden.");
+  } finally {
+    customersPending.value = false;
+  }
+};
+watch(audienceMode, (mode) => {
+  if (mode === "selected") loadCustomers();
+}, { immediate: true });
+const customerOptions = computed(() =>
+  customers.value.map((customer) => ({
+    value: customer.id,
+    label: customer.name?.trim() || customer.email,
+    hint: customer.email,
+  })),
+);
+const recipientCount = computed(() =>
+  audienceMode.value === "selected" ? selectedIds.value.length : (audienceCount.value ?? 0),
+);
+const canSend = computed(() => {
+  if (audienceMode.value === "selected") return selectedIds.value.length > 0;
+  return scheduleLater.value || !!audienceCount.value;
+});
+
 const validate = () => {
   const next: Record<string, string> = {};
   if (!form.subject.trim()) next.subject = "Betreff fehlt.";
   Object.assign(next, validateMailBlocks(blocks.value));
+  if (audienceMode.value === "selected" && !selectedIds.value.length) next.user_ids = "Bitte mindestens eine Kund:in auswählen.";
   if (scheduleLater.value) {
     if (!scheduledDate.value || Number.isNaN(scheduledDate.value.getTime())) next.scheduled_at = "Bitte Datum und Uhrzeit wählen.";
     else if (scheduledDate.value.getTime() < Date.now() + 60_000) next.scheduled_at = "Der Zeitpunkt muss in der Zukunft liegen.";
@@ -136,7 +207,7 @@ const payload = (): NewsletterPayload => ({
 
 const submitLabel = computed(() => {
   if (scheduleLater.value) return "Versand planen";
-  return audienceCount.value ? `An ${audienceCount.value} Kund:innen senden` : "Senden";
+  return recipientCount.value ? `An ${recipientCount.value} Kund:innen senden` : "Senden";
 });
 
 const sendTest = async () => {
@@ -165,7 +236,7 @@ const send = async () => {
           confirmLabel: "Planen",
         }
       : {
-          title: `Newsletter an ${audienceCount.value} Kund:innen senden?`,
+          title: `Newsletter an ${recipientCount.value}${audienceMode.value === "selected" ? " ausgewählte" : ""} Kund:innen senden?`,
           body: "Der Versand lässt sich nach dem Start nicht mehr stoppen. Tipp: vorher eine Test-Mail an dich schicken.",
           confirmLabel: "Jetzt senden",
         },
@@ -177,6 +248,8 @@ const send = async () => {
     const newsletter = await api.createNewsletter({
       ...payload(),
       scheduled_at: scheduled ? scheduled.toISOString() : null,
+      audience: audienceMode.value,
+      user_ids: audienceMode.value === "selected" ? selectedIds.value : undefined,
     });
     toast.success(scheduled ? "Versand geplant." : "Versand gestartet.");
     await router.replace(`/admin/newsletter/${newsletter.id}`);

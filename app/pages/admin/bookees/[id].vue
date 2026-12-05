@@ -157,6 +157,44 @@
         </AppButton>
       </AppSection>
 
+      <!-- Online-Anzahlung (Stripe) -->
+      <AppSection v-if="appointment.deposit_status" title="Anzahlung">
+        <p class="detail__note">
+          <template v-if="appointment.deposit_status === 'pending'">
+            {{ formatChf(appointment.deposit_amount) }} noch nicht bezahlt – der Termin ist nur reserviert und wird
+            automatisch freigegeben, wenn die Zahlung ausbleibt.
+          </template>
+          <template v-else-if="appointment.deposit_status === 'paid'">
+            {{ formatChf(appointment.deposit_amount) }} online bezahlt<template v-if="appointment.deposit_paid_at">
+              am {{ formatDateTime(appointment.deposit_paid_at) }}</template>.
+            <template v-if="!appointment.cancelled && !appointment.isPayed">
+              Vor Ort noch {{ formatChf(Math.max(0, totalPrice - appointment.deposit_amount)) }} kassieren (beim Bezahlen den
+              Gesamtbetrag inkl. Anzahlung eintragen).
+            </template>
+            <template v-else-if="appointment.cancelled">Wurde bei der Stornierung einbehalten.</template>
+          </template>
+          <template v-else-if="appointment.deposit_status === 'refunded'">
+            {{ formatChf(appointment.deposit_amount) }} zurückerstattet<template v-if="appointment.deposit_refunded_at">
+              am {{ formatDateTime(appointment.deposit_refunded_at) }}</template>.
+          </template>
+          <template v-else-if="appointment.deposit_status === 'refund_failed'">
+            Rückerstattung von {{ formatChf(appointment.deposit_amount) }} ist bei Stripe fehlgeschlagen. Bitte erneut versuchen
+            oder im Stripe-Dashboard prüfen.
+          </template>
+          <template v-else>Anzahlung wurde nicht bezahlt, der Termin wurde freigegeben.</template>
+        </p>
+
+        <AppButton
+          v-if="isAdmin && ['paid', 'refund_failed'].includes(appointment.deposit_status)"
+          variant="ghost"
+          size="sm"
+          :loading="refunding"
+          @click="refundDeposit"
+        >
+          Anzahlung zurückerstatten
+        </AppButton>
+      </AppSection>
+
       <AppButton
         v-if="canShowCancel && !appointment.cancelled"
         variant="danger"
@@ -247,6 +285,32 @@ const formatLinePrice = (item) => {
   return formatChf(item.price);
 };
 
+const formatDateTime = (iso) =>
+  new Date(iso).toLocaleString("de-CH", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
+
+const refunding = ref(false);
+const refundDeposit = async () => {
+  const ok = await confirm({
+    title: `Anzahlung von ${formatChf(appointment.value.deposit_amount)} zurückerstatten?`,
+    body: "Das Geld geht über Stripe an die Kundin/den Kunden zurück. Das lässt sich nicht rückgängig machen.",
+    confirmLabel: "Zurückerstatten",
+    danger: true,
+  });
+  if (!ok) return;
+
+  refunding.value = true;
+  try {
+    await api.refundDeposit(appointment.value.id);
+    toast.success("Anzahlung wurde zurückerstattet.");
+    await fetchAppointment();
+  } catch (error) {
+    toast.fromError(error, "Anzahlung konnte nicht zurückerstattet werden.");
+    await fetchAppointment();
+  } finally {
+    refunding.value = false;
+  }
+};
+
 const unpaying = ref(false);
 
 const revertPayment = async () => {
@@ -313,7 +377,9 @@ const fetchAppointment = async () => {
 const cancelAppointment = async () => {
   const ok = await confirm({
     title: "Buchung stornieren?",
-    body: "Der Kunde wird über die Stornierung informiert.",
+    body: ["paid", "refund_failed"].includes(appointment.value.deposit_status)
+      ? `Der Kunde wird über die Stornierung informiert und bekommt die Anzahlung von ${formatChf(appointment.value.deposit_amount)} zurück.`
+      : "Der Kunde wird über die Stornierung informiert.",
     confirmLabel: "Stornieren",
     danger: true,
   });

@@ -41,6 +41,11 @@
         />
 
         <ServiceSegmentsEditor v-model="formSegments" :fallback-duration="form.step" />
+        <AppSwitch
+          v-model="form.requires_deposit"
+          label="Anzahlung erforderlich"
+          hint="Online-Buchungen mit dieser Leistung zahlen immer eine Anzahlung über Stripe – unabhängig vom Betrag. Höhe und Frist unter „Anzahlungen“."
+        />
       </AppSection>
 
       <div class="form__actions">
@@ -70,6 +75,7 @@ const form = ref({
   step: 30,
   price: 0,
   category_id: null,
+  requires_deposit: false,
 });
 const formSegments = ref([]);
 
@@ -109,6 +115,7 @@ const saveService = async () => {
       step: Number(form.value.step),
       price: Number(form.value.price),
       category_id: form.value.category_id || null,
+      requires_deposit: !!form.value.requires_deposit,
       segments: formSegments.value.map((segment) => ({
         duration_minutes: Number(segment.duration_minutes),
         is_gap: !!segment.is_gap,

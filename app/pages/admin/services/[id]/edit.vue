@@ -35,6 +35,12 @@
 
           <ServiceSegmentsEditor v-model="serviceSegments" :fallback-duration="serviceData.step" />
 
+          <AppSwitch
+            v-model="serviceData.requires_deposit"
+            label="Anzahlung erforderlich"
+            hint="Online-Buchungen mit dieser Leistung zahlen immer eine Anzahlung über Stripe – unabhängig vom Betrag. Höhe und Frist unter „Anzahlungen“."
+          />
+
           <p v-if="activeSalePreview" class="edit__sale">
             Aktuell auf der Website:
             <span class="edit__sale-old">{{ serviceData.price }} CHF</span>
@@ -162,6 +168,7 @@ const serviceData = ref({
   step: 0,
   price: 0,
   category_id: null,
+  requires_deposit: false,
 });
 
 const priceAdjustment = ref({ start: "", end: "", price: 0 });
@@ -269,6 +276,7 @@ const updateService = async () => {
       step: Number(serviceData.value.step),
       price: Number(serviceData.value.price),
       category_id: serviceData.value.category_id || null,
+      requires_deposit: !!serviceData.value.requires_deposit,
       segments: serviceSegments.value.map((segment) => ({
         duration_minutes: Number(segment.duration_minutes),
         is_gap: !!segment.is_gap,

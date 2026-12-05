@@ -320,7 +320,9 @@ const events = computed<TimelineEvent[]>(() => {
       laneId: item.laneId,
       title: pause
         ? (item.entry as PauseTime).name || "Pause"
-        : `${appointment.customer?.name || "Kunde"}${appointment.cancelled ? " · Storniert" : ""}`,
+        : `${appointment.customer?.name || "Kunde"}${
+            appointment.cancelled ? " · Storniert" : appointment.deposit_status === "pending" ? " · Anzahlung offen" : ""
+          }`,
       subtitle: pause
         ? "Blockierte Zeit"
         : (appointment.services || []).map((service) => service.name).join(", ") + entrySegmentSuffix(item.entry),

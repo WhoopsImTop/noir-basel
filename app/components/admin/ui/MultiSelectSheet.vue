@@ -31,7 +31,7 @@
 
       <div v-else class="ui-multi__list">
         <AppCheckRow
-          v-for="option in filteredOptions"
+          v-for="option in visibleOptions"
           :key="String(option.value)"
           :model-value="isSelected(option.value)"
           :label="option.label"
@@ -39,6 +39,9 @@
           :trailing="option.trailing"
           @update:model-value="toggle(option.value)"
         />
+        <p v-if="hiddenCount > 0" class="ui-multi__empty">
+          {{ hiddenCount }} weitere – Suche verfeinern, um sie anzuzeigen.
+        </p>
       </div>
 
       <template #footer>
@@ -71,6 +74,8 @@ const props = withDefaults(
     searchPlaceholder?: string;
     /** Zeigt «Alle auswählen» im Footer. */
     selectAll?: boolean;
+    /** Höchstens so viele Zeilen anzeigen (lange Listen, z. B. Kund:innen); 0 = alle. */
+    maxVisible?: number;
   }>(),
   {
     placeholder: "Nichts ausgewählt",
@@ -80,6 +85,7 @@ const props = withDefaults(
     searchable: true,
     searchPlaceholder: "Suchen…",
     selectAll: false,
+    maxVisible: 0,
   },
 );
 
@@ -114,8 +120,15 @@ const sheetSubtitle = computed(() =>
 const filteredOptions = computed(() => {
   const term = query.value.trim().toLowerCase();
   if (!term) return props.options;
-  return props.options.filter((option) => option.label.toLowerCase().includes(term));
+  return props.options.filter(
+    (option) => option.label.toLowerCase().includes(term) || (option.hint ?? "").toLowerCase().includes(term),
+  );
 });
+
+const visibleOptions = computed(() =>
+  props.maxVisible > 0 ? filteredOptions.value.slice(0, props.maxVisible) : filteredOptions.value,
+);
+const hiddenCount = computed(() => filteredOptions.value.length - visibleOptions.value.length);
 
 const toggle = (value: string | number) => {
   const next = isSelected(value)

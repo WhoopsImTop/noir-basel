@@ -9,7 +9,8 @@
     <template v-else>
       <AppSection v-if="newsletter.status === 'scheduled'" title="Geplant">
         <p class="nl-note nl-note--first">
-          Wird am {{ formatDate(newsletter.scheduled_at) }} verschickt. Die Empfänger werden erst dann ermittelt.
+          Wird am {{ formatDate(newsletter.scheduled_at) }} verschickt<template v-if="newsletter.audience === 'selected'">
+            an {{ newsletter.audience_size }} ausgewählte Kund:innen</template>. Die Empfänger werden erst dann ermittelt.
         </p>
         <AppButton variant="danger" block :loading="cancelling" @click="cancelScheduled">Versand absagen</AppButton>
       </AppSection>
@@ -104,8 +105,9 @@ const formatDate = (iso: string | null) =>
 const subtitle = computed(() => {
   if (!newsletter.value) return undefined;
   const by = newsletter.value.created_by_name ? ` von ${newsletter.value.created_by_name}` : "";
-  if (newsletter.value.status === "scheduled") return `Geplant${by}`;
-  return `Gestartet ${formatDate(newsletter.value.created_at)}${by}`;
+  const audience = newsletter.value.audience === "selected" ? " · an ausgewählte Kund:innen" : "";
+  if (newsletter.value.status === "scheduled") return `Geplant${by}${audience}`;
+  return `Gestartet ${formatDate(newsletter.value.created_at)}${by}${audience}`;
 });
 
 const retry = async () => {

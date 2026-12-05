@@ -88,9 +88,13 @@
         inputmode="decimal"
         min="0"
         step="0.05"
-        hint="Betrag in CHF, den der Kunde bezahlt hat."
+        :hint="depositPaidForPayment ? 'Gesamtbetrag in CHF inkl. Anzahlung.' : 'Betrag in CHF, den der Kunde bezahlt hat.'"
         :error="amountError"
       />
+      <p v-if="depositPaidForPayment" class="calendar__deposit-note">
+        Anzahlung CHF {{ depositPaidForPayment }} wurde online bezahlt – vor Ort noch
+        <strong>CHF {{ Math.max(0, Number(amount || 0) - depositPaidForPayment) }}</strong> kassieren.
+      </p>
 
       <template #footer>
         <AppButton variant="secondary" @click="paymentSheetOpen = false">Abbrechen</AppButton>
@@ -306,6 +310,11 @@ const amountError = ref("");
 const paying = ref(false);
 
 const paymentSubtitle = computed(() => appointmentToPay.value?.customer?.name || undefined);
+/** Online bezahlte Anzahlung des Termins (für den Hinweis "vor Ort noch … kassieren"). */
+const depositPaidForPayment = computed(() => {
+  const appointment = appointmentToPay.value;
+  return appointment?.deposit_status === "paid" ? Number(appointment.deposit_amount) || 0 : 0;
+});
 
 const startPayment = (appointment: Appointment) => {
   appointmentToPay.value = appointment;
@@ -446,6 +455,17 @@ defineExpose({ refresh, loading });
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.calendar__deposit-note {
+  margin-top: 0.75rem;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  color: #d4d4d4;
+}
+
+.calendar__deposit-note strong {
+  color: #fff;
 }
 
 .calendar__comment {

@@ -1,6 +1,6 @@
 <template>
   <div class="admin-page">
-    <PageHeader title="Newsletter" subtitle="E-Mail an alle Kund:innen">
+    <PageHeader title="Newsletter" subtitle="E-Mail an alle oder ausgewählte Kund:innen">
       <template #trailing>
         <AppIconButton label="Neuer Newsletter" to="/admin/newsletter/new">
           <AppIcon name="plus" :stroke-width="2" />
@@ -38,9 +38,13 @@
             {{ STATUS_LABELS[newsletter.status] }}
           </span>
         </div>
-        <p v-if="newsletter.status === 'scheduled'" class="newsletters__meta">Geplant für {{ formatDate(newsletter.scheduled_at) }}</p>
+        <p v-if="newsletter.status === 'scheduled'" class="newsletters__meta">
+          Geplant für {{ formatDate(newsletter.scheduled_at) }}<template v-if="newsletter.audience === 'selected'"> · {{ newsletter.audience_size }} ausgewählte Kund:innen</template>
+        </p>
         <template v-else>
-          <p class="newsletters__meta">{{ formatDate(newsletter.created_at) }} · {{ newsletter.counts.total }} Empfänger</p>
+          <p class="newsletters__meta">
+            {{ formatDate(newsletter.created_at) }} · {{ newsletter.counts.total }} Empfänger<template v-if="newsletter.audience === 'selected'"> (Auswahl)</template>
+          </p>
           <AdminNewsletterProgress :counts="newsletter.counts" />
         </template>
       </NuxtLink>

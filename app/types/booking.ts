@@ -100,6 +100,8 @@ export interface Service {
   step: number | null;
   category_id?: number | null;
   category?: ServiceCategory | null;
+  /** Online-Buchung mit dieser Leistung verlangt immer eine Anzahlung (Stripe). */
+  requires_deposit?: boolean;
   old_price?: number | null;
   price_adjustments_since?: string | null;
   employees?: StaffEmployee[];
@@ -165,6 +167,81 @@ export interface CheckoutResponse {
   discount?: number;
   total?: number;
   voucher?: { code: string; name: string } | null;
+  /** Anzahlung, die bei der Buchung online fällig wird; null = keine. */
+  deposit?: CheckoutDeposit | null;
+}
+
+export interface CheckoutDeposit {
+  amount: number;
+  /** Kostenlose Stornierung (mit Rückerstattung) bis so viele Stunden vor dem Termin */
+  refund_hours: number;
+  /** So lange bleibt der Termin während der Zahlung reserviert */
+  hold_minutes: number;
+}
+
+/** pending: reserviert, Zahlung offen · paid · refunded · refund_failed · expired: nicht bezahlt, freigegeben */
+export type DepositStatus = "pending" | "paid" | "refunded" | "refund_failed" | "expired";
+
+/** Antwort der Buchung, wenn eine Anzahlung nötig ist: weiter zu Stripe. */
+export interface BookingDeposit {
+  amount: number;
+  checkout_url: string;
+  token: string;
+  expires_at: string | null;
+}
+
+/** Zahlungsseite nach der Rückkehr von Stripe. */
+export interface DepositState {
+  status: DepositStatus;
+  amount: number;
+  total: number;
+  expires_at: string | null;
+  appointment: {
+    id: number;
+    date: string;
+    time: string;
+    cancelled: boolean;
+    services: string[];
+    minutes: number;
+    employee: { id: number; staff_name: string; photo_url?: string | null } | null;
+  };
+}
+
+/** Stornoseite: Was passiert mit der Anzahlung bei einer Stornierung jetzt? */
+export interface DepositCancellationInfo {
+  amount: number;
+  refundable: boolean;
+  refund_deadline: string;
+}
+
+export interface DepositSettings {
+  enabled: boolean;
+  /** Ab diesem Gesamtbetrag (CHF); null = keine Betragsgrenze */
+  min_total: number | null;
+  type: "percent" | "fixed";
+  value: number;
+  refund_hours: number;
+}
+
+export interface DepositSettingsResponse extends DepositSettings {
+  stripe_configured: boolean;
+  webhook_configured: boolean;
+  test_mode: boolean;
+  hold_minutes: number;
+}
+
+export interface DepositEntry {
+  id: number;
+  date: string;
+  time: string;
+  customer_name: string | null;
+  employee_name: string | null;
+  amount: number;
+  deposit_amount: number;
+  deposit_status: DepositStatus;
+  deposit_paid_at: string | null;
+  deposit_refunded_at: string | null;
+  cancelled: boolean;
 }
 
 export interface Voucher {
@@ -243,6 +320,13 @@ export interface Appointment {
   isPayed?: boolean;
   cancelled?: boolean;
   cancelled_at?: string;
+  /** Anzahlung über Stripe (nur Online-Buchungen, wenn verlangt) */
+  deposit_amount?: number | null;
+  deposit_status?: DepositStatus | null;
+  deposit_paid_at?: string | null;
+  deposit_refunded_at?: string | null;
+  /** Nur direkt nach der Buchung: weiter zur Zahlung */
+  deposit?: BookingDeposit | null;
   /** Detailansicht: bei der Online-Buchung angegebene Nummer, falls abweichend von den Kundendaten. */
   booking_phone?: string | null;
   employee_id?: number | null;
@@ -386,6 +470,19 @@ export interface NewsletterSummary {
   finished_at: string | null;
   created_by_name: string | null;
   counts: NewsletterCounts;
+  /** all: alle Kund:innen mit Einwilligung · selected: nur ausgewählte */
+  audience?: NewsletterAudience;
+  /** Anzahl ausgewählter Kund:innen (nur bei `selected`) */
+  audience_size?: number | null;
+}
+
+export type NewsletterAudience = "all" | "selected";
+
+/** Kund:in, die für eine Auswahl infrage kommt (hat eingewilligt, nicht abgemeldet). */
+export interface NewsletterAudienceCustomer {
+  id: number;
+  name: string | null;
+  email: string;
 }
 
 /** Block im Newsletter-Baukasten (auch für automatische Mails). */
@@ -403,6 +500,8 @@ export interface NewsletterDetail extends NewsletterSummary {
   blocks: MailBlock[];
   cta_label: string | null;
   cta_url: string | null;
+  /** Ausgewählte Kund:innen (nur bei `audience: "selected"`) */
+  audience_user_ids?: number[] | null;
   failed_recipients: { id: number; name: string | null; email: string; error: string | null }[];
 }
 
@@ -414,6 +513,9 @@ export interface NewsletterPayload {
   cta_url?: string | null;
   /** ISO-Zeitpunkt mit Zeitzone; leer = sofort senden */
   scheduled_at?: string | null;
+  audience?: NewsletterAudience;
+  /** Pflicht bei `audience: "selected"` */
+  user_ids?: number[];
 }
 
 export type AutomationType = "inactive" | "birthday";

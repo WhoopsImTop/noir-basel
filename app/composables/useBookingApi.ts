@@ -7,6 +7,13 @@ import type {
   AutomationSummary,
   AutomationType,
   MailBlock,
+  NewsletterAudienceCustomer,
+  DepositCancellationInfo,
+  DepositEntry,
+  DepositSettings,
+  DepositSettingsResponse,
+  DepositState,
+  DepositStatus,
   NewsletterDetail,
   NewsletterPayload,
   NewsletterSummary,
@@ -257,6 +264,9 @@ export const useBookingApi = () => {
     apiRequest<NewsletterDetail>(`/v2/newsletters/${id}`, { auth: true });
   /** Anzahl Kund:innen, die einen neuen Newsletter erhalten würden. */
   const getNewsletterAudience = () => apiRequest<{ count: number }>("/v2/newsletters/audience", { auth: true });
+  /** Kund:innen, die für den Empfängerkreis "ausgewählte" zur Wahl stehen. */
+  const getNewsletterAudienceCustomers = () =>
+    apiRequest<NewsletterAudienceCustomer[]>("/v2/newsletters/audience/customers", { auth: true });
   const createNewsletter = (payload: NewsletterPayload) =>
     apiRequest<NewsletterSummary>("/v2/newsletters", { method: "POST", body: payload, auth: true });
   const sendNewsletterTest = (payload: NewsletterPayload & { email?: string }) =>
@@ -316,6 +326,27 @@ export const useBookingApi = () => {
 
   const cancelAppointmentByKey = (key: string) =>
     apiRequest<{ success?: boolean; message?: string }>(`/v2/appointments/cancel/${encodeURIComponent(key)}`);
+  /** Stornoseite: wird eine bezahlte Anzahlung bei Stornierung jetzt erstattet? */
+  const getCancellationInfo = (key: string) =>
+    apiRequest<{ deposit: DepositCancellationInfo | null }>(`/v2/appointments/cancel/${encodeURIComponent(key)}/info`);
+
+  // Anzahlung (Stripe): Zahlungsseite nach der Rückkehr von Stripe.
+  const getDeposit = (token: string) => apiRequest<DepositState>(`/v2/deposits/${encodeURIComponent(token)}`);
+  const resumeDeposit = (token: string) =>
+    apiRequest<{ checkout_url: string }>(`/v2/deposits/${encodeURIComponent(token)}/resume`, { method: "POST" });
+  const releaseDeposit = (token: string) =>
+    apiRequest<DepositState>(`/v2/deposits/${encodeURIComponent(token)}/release`, { method: "POST" });
+
+  // Anzahlung (Admin)
+  const getDepositSettings = () => apiRequest<DepositSettingsResponse>("/v2/deposits/settings", { auth: true });
+  const updateDepositSettings = (payload: DepositSettings) =>
+    apiRequest<DepositSettingsResponse>("/v2/deposits/settings", { method: "PUT", body: payload, auth: true });
+  const getDeposits = () => apiRequest<DepositEntry[]>("/v2/deposits", { auth: true });
+  const refundDeposit = (appointmentId: number | string) =>
+    apiRequest<{ message: string; deposit_status: DepositStatus; deposit_refunded_at: string | null }>(
+      `/v2/appointments/${appointmentId}/deposit/refund`,
+      { method: "POST", auth: true },
+    );
 
   const getReschedulePreview = (key: string, week = 0, employeeId?: number | null) => {
     const params = new URLSearchParams({ week: String(week) });
@@ -646,6 +677,14 @@ export const useBookingApi = () => {
     getCheckout,
     createAppointment,
     cancelAppointmentByKey,
+    getCancellationInfo,
+    getDeposit,
+    resumeDeposit,
+    releaseDeposit,
+    getDepositSettings,
+    updateDepositSettings,
+    getDeposits,
+    refundDeposit,
     getReschedulePreview,
     submitReschedule,
     login,
@@ -706,6 +745,7 @@ export const useBookingApi = () => {
     getNewsletters,
     getNewsletter,
     getNewsletterAudience,
+    getNewsletterAudienceCustomers,
     createNewsletter,
     sendNewsletterTest,
     retryFailedNewsletter,

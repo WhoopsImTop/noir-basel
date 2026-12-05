@@ -72,7 +72,10 @@ const accentClass = computed(() => {
 const title = computed(() => {
   if (isPause.value) return (props.entry as PauseTime).name || "Pause";
   const name = appointment.value.customer?.name || "Kunde";
-  return appointment.value.cancelled ? `${name} (Storniert)` : name;
+  if (appointment.value.cancelled) return `${name} (Storniert)`;
+  // Online-Buchung wartet noch auf die Anzahlung: Platz ist nur reserviert.
+  if (appointment.value.deposit_status === "pending") return `${name} (Anzahlung offen)`;
+  return name;
 });
 
 const subtitle = computed(() => {
@@ -81,7 +84,10 @@ const subtitle = computed(() => {
     return `Storniert am ${new Date(appointment.value.cancelled_at).toLocaleString("de-DE")}`;
   }
   const services = (appointment.value.services || []).map((service) => service.name).join(", ");
-  return (services || "Keine Leistung hinterlegt") + entrySegmentSuffix(props.entry);
+  const deposit = appointment.value.deposit_status === "paid" && appointment.value.deposit_amount
+    ? ` · Anzahlung CHF ${appointment.value.deposit_amount} bezahlt`
+    : "";
+  return (services || "Keine Leistung hinterlegt") + entrySegmentSuffix(props.entry) + deposit;
 });
 
 // Auch bei Pausen zeigen, wem sie gehören (in "Alle" sonst nicht erkennbar).

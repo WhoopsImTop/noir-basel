@@ -16,6 +16,8 @@ export const useHaptics = () => {
     if (!import.meta.client) return;
     if (typeof navigator === "undefined" || typeof navigator.vibrate !== "function") return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    // Ohne vorherige Interaktion blockiert der Browser die Vibration (und meldet es in der Konsole).
+    if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
 
     try {
       navigator.vibrate(PATTERNS[pattern]);
