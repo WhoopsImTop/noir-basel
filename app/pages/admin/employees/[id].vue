@@ -72,6 +72,16 @@
             hint="Leer lassen, um das Passwort nicht zu ändern."
             :error="errors.password"
           />
+          <AppField
+            v-if="needsCurrentPassword"
+            v-model="form.current_password"
+            label="Aktuelles Passwort"
+            type="password"
+            autocomplete="current-password"
+            hint="Zur Bestätigung, wenn du dein eigenes Passwort oder deine E-Mail änderst."
+            required
+            :error="errors.current_password"
+          />
 
           <template v-if="isAdmin">
             <AppSwitch v-model="form.is_active" label="Aktiv / buchbar" />
@@ -217,6 +227,15 @@ const { confirm } = useConfirm();
 const { isAdmin, getUser } = useAuth();
 
 const employee = ref<StaffEmployee | null>(null);
+
+// Eigenes Konto: Passwort/E-Mail ändern nur mit dem aktuellen Passwort (prüft auch das Backend).
+const isSelf = computed(() => String(getUser()?.id ?? "") === String(route.params.id));
+const needsCurrentPassword = computed(
+  () =>
+    isSelf.value &&
+    (!!form.password ||
+      form.email.trim().toLowerCase() !== String(employee.value?.email ?? "").toLowerCase()),
+);
 const services = ref<Service[]>([]);
 const hours = ref<EmployeeBusinessHour[]>([]);
 const expandedDay = ref<string | null>(null);
@@ -239,6 +258,7 @@ const form = reactive({
   display_name: "",
   email: "",
   password: "",
+  current_password: "",
   is_active: true,
   can_edit_appointments: false,
   can_cancel_appointments: false,
@@ -353,6 +373,9 @@ const saveProfile = async () => {
   if (form.password && form.password.length < 8) {
     next.password = "Mindestens 8 Zeichen.";
   }
+  if (needsCurrentPassword.value && !form.current_password) {
+    next.current_password = "Bitte aktuelles Passwort eingeben.";
+  }
   errors.value = next;
   if (Object.keys(next).length > 0) {
     toast.error("Bitte die markierten Felder prüfen.", "Angaben fehlen");
@@ -377,6 +400,7 @@ const saveProfile = async () => {
       email: form.email,
     };
     if (form.password) payload.password = form.password;
+    if (needsCurrentPassword.value) payload.current_password = form.current_password;
     if (isAdmin.value) {
       payload.is_active = form.is_active;
       payload.services = form.service_ids.map((id) => {
@@ -395,6 +419,7 @@ const saveProfile = async () => {
     }
     employee.value = await api.updateEmployee(String(route.params.id), payload);
     form.password = "";
+    form.current_password = "";
     toast.success("Profil gespeichert.");
   } catch (error) {
     toast.fromError(error, "Speichern fehlgeschlagen.");

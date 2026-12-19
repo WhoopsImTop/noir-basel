@@ -628,7 +628,8 @@ const submitBooking = async () => {
     await router.push(localePath("/online-booking/success"));
     isSubmitting.value = false;
   } catch (error) {
-    showError(isApiError(error) ? error.message : t("bookingFlow.customer.errorBooking"));
+    if (isApiError(error) && error.status === 429) showError(t("bookingFlow.customer.errorTooMany"));
+    else showError(isApiError(error) ? error.message : t("bookingFlow.customer.errorBooking"));
     isSubmitting.value = false;
   }
 };

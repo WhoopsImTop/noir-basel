@@ -217,7 +217,12 @@
 </template>
 
 <script setup>
-import Chart from "chart.js/auto";
+/** Chart.js erst laden, wenn ein Diagramm gezeichnet wird (hält das Admin-Bundle klein). */
+let Chart = null;
+const loadChart = async () => {
+  Chart ??= (await import("chart.js/auto")).default;
+  return Chart;
+};
 
 const MONTH_NAMES = [
   "Januar",
@@ -259,6 +264,13 @@ const selectedEmployeeId = ref("");
 const employees = ref([]);
 const data = ref({});
 const loading = ref(true);
+
+/**
+ * Bereits geladene Berichte (pro Zeitraum/Mitarbeiter) bleiben für die Sitzung im Speicher:
+ * Beim Zurückwechseln erscheinen sie sofort und werden im Hintergrund aktualisiert.
+ */
+const reportCache = useState("admin-stats-report-cache", () => ({}));
+let requestSeq = 0;
 
 const revenueChart = ref(null);
 const yearChart = ref(null);
@@ -378,9 +390,15 @@ const renderYearChart = () => {
   });
 };
 
+const renderCharts = async () => {
+  await loadChart();
+  destroyChart();
+  renderChart();
+  renderYearChart();
+};
+
 const renderChart = () => {
   if (!revenueChart.value) return;
-  destroyChart();
 
   chartInstance = new Chart(revenueChart.value.getContext("2d"), {
     type: "bar",
@@ -420,23 +438,49 @@ const renderChart = () => {
   });
 };
 
+const reportKey = () =>
+  JSON.stringify([period.value, selectedMonth.value, selectedYear.value, selectedEmployeeId.value || null]);
+
 const fetchData = async () => {
-  loading.value = true;
+  const key = reportKey();
+  const seq = ++requestSeq;
+  const cached = reportCache.value[key];
+
+  // Schon einmal geladen: sofort anzeigen, frische Zahlen kommen im Hintergrund.
+  if (cached) {
+    data.value = cached;
+    loading.value = false;
+    await nextTick();
+    await renderCharts();
+  } else {
+    loading.value = true;
+  }
+
   try {
-    data.value = await api.getRevenueReport(selectedMonth.value, {
+    const fresh = await api.getRevenueReport(selectedMonth.value, {
       period: period.value,
       year: selectedYear.value,
       employee_id: selectedEmployeeId.value ? Number(selectedEmployeeId.value) : null,
     });
+    reportCache.value[key] = fresh;
+    // Inzwischen anderen Zeitraum gewählt? Dann diese (veraltete) Antwort nicht anzeigen.
+    if (seq !== requestSeq) return;
+    // Unverändert gegenüber der gemerkten Version: Diagramme nicht neu zeichnen.
+    if (cached && JSON.stringify(cached) === JSON.stringify(fresh)) return;
+    data.value = fresh;
   } catch (error) {
-    toast.fromError(error, "Statistiken konnten nicht geladen werden.");
-    data.value = {};
+    if (seq !== requestSeq) return;
+    if (!cached) {
+      toast.fromError(error, "Statistiken konnten nicht geladen werden.");
+      data.value = {};
+    }
   } finally {
-    loading.value = false;
+    if (seq === requestSeq) loading.value = false;
   }
+
+  if (seq !== requestSeq) return;
   await nextTick();
-  renderChart();
-  renderYearChart();
+  await renderCharts();
 };
 
 const onPeriodChange = (value) => {
@@ -465,15 +509,18 @@ const onEmployeeChange = (value) => {
   fetchData();
 };
 
-onMounted(async () => {
+onMounted(() => {
   period.value = readStoredPeriod();
-  try {
-    const list = await api.getEmployees();
-    employees.value = Array.isArray(list) ? list : [];
-  } catch {
-    employees.value = [];
-  }
-  await fetchData();
+  // Mitarbeiterliste (nur für den Filter) und Bericht parallel laden.
+  api
+    .getEmployees()
+    .then((list) => {
+      employees.value = Array.isArray(list) ? list : [];
+    })
+    .catch(() => {
+      employees.value = [];
+    });
+  fetchData();
 });
 
 onBeforeUnmount(destroyChart);

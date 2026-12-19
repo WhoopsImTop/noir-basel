@@ -306,7 +306,7 @@
       "voucherInvalid": "Voucher non valido o non riscattabile",
       "voucherRateLimit": "Troppi tentativi. Attendi un minuto e riprova.",
       "voucherNeedEmail": "Inserisci prima la tua e-mail, poi applica il voucher.",
-      "newsletterCheckbox": "Desidero ricevere occasionalmente novità e offerte di NOIR BASEL via e-mail. Disiscrizione in qualsiasi momento tramite il link in ogni e-mail.",
+      "newsletterCheckbox": "Desidero ricevere occasionalmente novità e offerte di NOIR BASEL via e-mail. Riceverai un'e-mail di conferma. Disiscrizione in qualsiasi momento tramite il link in ogni e-mail.",
       "rememberMe": "Ricorda i miei dati su questo dispositivo – la prossima volta è più veloce",
       "returningTitle": "I tuoi dati",
       "returningEdit": "Modifica",
@@ -316,7 +316,8 @@
       "nameLabel": "Nome",
       "emailLabel": "E-mail",
       "phoneLabel": "Cellulare",
-      "countryCodeLabel": "Prefisso internazionale"
+      "countryCodeLabel": "Prefisso internazionale",
+      "errorTooMany": "Troppi tentativi di prenotazione. Riprova tra qualche minuto."
     },
     "success": {
       "seoTitle": "NOIR BASEL – Prenotazione confermata",

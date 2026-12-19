@@ -306,7 +306,7 @@
       "voucherInvalid": "Code promo invalide ou non utilisable",
       "voucherRateLimit": "Trop de tentatives. Veuillez patienter une minute et réessayer.",
       "voucherNeedEmail": "Veuillez d'abord saisir votre e-mail, puis appliquer le code promo.",
-      "newsletterCheckbox": "J'aimerais recevoir de temps en temps des nouvelles et offres de NOIR BASEL par e-mail. Désinscription à tout moment via le lien dans chaque e-mail.",
+      "newsletterCheckbox": "J'aimerais recevoir de temps en temps des nouvelles et offres de NOIR BASEL par e-mail. Vous recevrez un e-mail de confirmation. Désinscription à tout moment via le lien dans chaque e-mail.",
       "rememberMe": "Mémoriser mes coordonnées sur cet appareil – plus rapide la prochaine fois",
       "returningTitle": "Vos coordonnées",
       "returningEdit": "Modifier",
@@ -316,7 +316,8 @@
       "nameLabel": "Nom",
       "emailLabel": "E-mail",
       "phoneLabel": "Mobile",
-      "countryCodeLabel": "Indicatif pays"
+      "countryCodeLabel": "Indicatif pays",
+      "errorTooMany": "Trop de tentatives de réservation. Veuillez réessayer dans quelques minutes."
     },
     "success": {
       "seoTitle": "NOIR BASEL – Réservation confirmée",

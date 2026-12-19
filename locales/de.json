@@ -306,7 +306,7 @@
       "voucherInvalid": "Gutschein ungültig oder nicht einlösbar",
       "voucherRateLimit": "Zu viele Versuche. Bitte warten Sie eine Minute und versuchen Sie es erneut.",
       "voucherNeedEmail": "Bitte zuerst Ihre E-Mail eingeben, dann den Gutschein einlösen.",
-      "newsletterCheckbox": "Ich möchte gelegentlich Neuigkeiten und Angebote von NOIR BASEL per E-Mail erhalten. Abmeldung jederzeit über den Link in jeder E-Mail.",
+      "newsletterCheckbox": "Ich möchte gelegentlich Neuigkeiten und Angebote von NOIR BASEL per E-Mail erhalten. Sie erhalten dazu eine Bestätigungsmail. Abmeldung jederzeit über den Link in jeder E-Mail.",
       "rememberMe": "Angaben auf diesem Gerät merken – beim nächsten Mal geht es schneller",
       "returningTitle": "Ihre Angaben",
       "returningEdit": "Ändern",
@@ -316,7 +316,8 @@
       "nameLabel": "Name",
       "emailLabel": "E-Mail",
       "phoneLabel": "Mobil",
-      "countryCodeLabel": "Ländervorwahl"
+      "countryCodeLabel": "Ländervorwahl",
+      "errorTooMany": "Zu viele Buchungsversuche. Bitte versuchen Sie es in ein paar Minuten erneut."
     },
     "success": {
       "seoTitle": "NOIR BASEL – Buchung bestätigt",
